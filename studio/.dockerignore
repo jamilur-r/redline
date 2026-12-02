@@ -1,0 +1,25 @@
+# Build context is studio/. Keep the image small and free of local data/secrets.
+**/node_modules
+web/dist
+media
+
+# Secrets: studio/.env and any nested .env (e.g. server/.env) must never enter the image.
+**/.env
+**/.env.*
+!**/.env.example
+
+*.log
+**/*.log
+
+# Python byproducts
+__pycache__
+**/__pycache__
+*.pyc
+**/*.pyc
+
+# OS / editor cruft
+.DS_Store
+**/.DS_Store
+
+# Not under studio/, but excluded defensively if the context ever changes.
+legacy

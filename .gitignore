@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Local secrets (keep examples tracked)
+.env
+**/.env
+**/.env.*
+!**/.env.example
+
+# Generated / local data
+studio/media/
+studio/web/dist/
+*.log
+
+# Python
+*.pyc
+__pycache__/
+.venv/
+studio/voice/**/.venv/
+
+# Agent / local editor state
+.claude/
+CLAUDE.md
+
+# OS cruft
+.DS_Store
+
+# Retired app kept locally for reference only.
+legacy/

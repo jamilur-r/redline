@@ -1,0 +1,165 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - studio_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3101"
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      SETTINGS_SECRET: ${SETTINGS_SECRET}
+      MEDIA_DIR: /app/media
+      VOICE_URL: http://voice:8000
+      VOICE_DATA_PREFIX: /data
+      COMFY_URL: http://host.docker.internal:8188
+      FILL_IMAGE_BUDGET: ${FILL_IMAGE_BUDGET:-2}
+      HYPERFRAMES_GPU: ${HYPERFRAMES_GPU:-0}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./media:/app/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3101/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 12
+
+  gpt-sovits:
+    image: xxxxrt666/gpt-sovits@sha256:8234725be472546b5e6942a1f3a11ac4965d904baac9493f8a236b9b3149b570
+    profiles: ["gpt"]
+    restart: unless-stopped
+    runtime: nvidia
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      is_half: "true"
+    volumes:
+      - ./media:/data
+      - ./voice/gsv/tts_infer_redline.yaml:/workspace/GPT-SoVITS/GPT_SoVITS/configs/tts_infer_redline.yaml:ro
+    shm_size: "8gb"
+    command:
+      - /bin/bash
+      - -c
+      - |
+        cd /workspace/GPT-SoVITS
+        rm -rf GPT_SoVITS/pretrained_models GPT_SoVITS/text/G2PWModel
+        ln -s /workspace/models/pretrained_models GPT_SoVITS/pretrained_models
+        ln -s /workspace/models/G2PWModel GPT_SoVITS/text/G2PWModel
+        cp GPT_SoVITS/configs/tts_infer_redline.yaml /tmp/tts_infer_redline.yaml
+        exec python api_v2.py -a 0.0.0.0 -p 9880 -c /tmp/tts_infer_redline.yaml
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/9880'"]
+      interval: 20s
+      timeout: 5s
+      start_period: 180s
+      retries: 12
+
+  trainer:
+    image: xxxxrt666/gpt-sovits@sha256:8234725be472546b5e6942a1f3a11ac4965d904baac9493f8a236b9b3149b570
+    profiles: ["gpt"]
+    restart: unless-stopped
+    runtime: nvidia
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+    volumes:
+      - ./media:/data
+      - ./voice/trainer:/trainer:ro
+    shm_size: "8gb"
+    command:
+      - /bin/bash
+      - -c
+      - exec python -m uvicorn server:app --app-dir /trainer --host 0.0.0.0 --port 8001
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)\""]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 8
+
+  qwen-tts:
+    build:
+      context: ./voice/qwen_tts
+    restart: unless-stopped
+    runtime: nvidia
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      HF_HOME: /root/.cache/huggingface
+      QWEN_MODEL: Qwen/Qwen3-TTS-12Hz-1.7B-Base
+      IDLE_UNLOAD_SECONDS: "900"
+    volumes:
+      - ./media:/data
+      - qwen_cache:/root/.cache/huggingface
+    shm_size: "4gb"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:9881/health', timeout=3)\""]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 8
+
+  voice:
+    build:
+      context: ./voice
+    restart: unless-stopped
+    environment:
+      GSV_URL: http://gpt-sovits:9880
+      QWEN_URL: http://qwen-tts:9881
+      TRAINER_URL: http://trainer:8001
+      TTS_ENGINE: ${TTS_ENGINE:-qwen}
+      VOICE_DATA: /data
+      TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD: "1"
+    volumes:
+      - ./media:/data
+      - voice_cache:/root/.cache
+    depends_on:
+      - qwen-tts
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)\""]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 8
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  studio_pgdata:
+  voice_cache:
+  qwen_cache:

@@ -1,0 +1,10 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+yt-dlp[default]>=2025.1.26
+demucs==4.0.1
+faster-whisper>=1.1.1
+soundfile==0.13.0
+numpy<2
+scipy==1.14.1
+nara_wpe==0.0.7
+httpx==0.28.1

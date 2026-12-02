@@ -1,0 +1,25 @@
+/*
+ * Redline brand tokens (Kozzi palette). Source: docs/brand/identity.md.
+ * Used by generated HyperFrames compositions.
+ */
+:root {
+  /* colour */
+  --ground: #0b0d0c;
+  --ink: #f7f9f3;
+  --primary: #d14318;
+  --accent: #4dddaa;
+  --muted: #adb7ac;
+
+  /* type */
+  --font-display: "Hanken Grotesk", system-ui, sans-serif;
+  --font-body: "Hanken Grotesk", system-ui, sans-serif;
+
+  /* captions */
+  --caption-size: 72px;
+  --caption-max-width: 1600px;
+  --safe-bottom: 96px;
+  --safe-margin: 96px;
+
+  /* motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}

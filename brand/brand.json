@@ -1,0 +1,56 @@
+{
+  "version": 2,
+  "status": "Redline identity",
+  "format": {
+    "aspect": "16:9",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "target_length_s": [30, 600]
+  },
+  "look": {
+    "mood": ["editorial", "precise", "high-contrast"],
+    "ground": "dark"
+  },
+  "type": {
+    "display_family": "Hanken Grotesk",
+    "body_family": "Hanken Grotesk",
+    "mono_family": "Geist Mono",
+    "display_weight": 600,
+    "body_weight": 400,
+    "casing": "sentence"
+  },
+  "color": {
+    "ground": "#0B0D0C",
+    "surface_1": "#151917",
+    "surface_2": "#212723",
+    "border": "#343D35",
+    "ink": "#F7F9F3",
+    "ink_2": "#ADB7AC",
+    "signal": "#D14318",
+    "signal_pressed": "#B93710",
+    "signal_text": "#FF7A52",
+    "approve": "#4DDDAA",
+    "warning": "#F9BD62",
+    "negative": "#FF7C79",
+    "link": "#B5D9FF"
+  },
+  "motion": {
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+    "transition": "cut",
+    "duration_ms": [180, 240]
+  },
+  "captions": {
+    "style": "solid ink, signal on keyword",
+    "position": "bottom-centre",
+    "words_per_group": [3, 5],
+    "size_px": 72,
+    "max_width_px": 1600,
+    "safe_bottom_px": 96
+  },
+  "constraints": {
+    "safe_margins_px": 96,
+    "logo": "docs/brand/logo-lockup.png"
+  },
+  "rules": []
+}

@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Redline — brand board</title>
+    <style>
+      @font-face {
+        font-family: "Hanken Grotesk";
+        src: url("./fonts/hanken-grotesk.woff2") format("woff2");
+        font-weight: 100 900;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Geist Mono";
+        src: url("./fonts/geist-mono.woff2") format("woff2");
+        font-weight: 100 900;
+        font-style: normal;
+        font-display: swap;
+      }
+
+      :root {
+        --canvas: #0b0d0c;
+        --surface-1: #151917;
+        --surface-2: #212723;
+        --border: #343d35;
+        --ink: #f7f9f3;
+        --ink-2: #adb7ac;
+        --accent: #d14318;
+        --accent-pressed: #b93710;
+        --accent-text: #ff7a52;
+        --positive: #4dddaa;
+        --warning: #f9bd62;
+        --negative: #ff7c79;
+        --link: #b5d9ff;
+        --font: "Hanken Grotesk", system-ui, sans-serif;
+        --mono: "Geist Mono", ui-monospace, monospace;
+      }
+
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html { background: var(--canvas); }
+      body {
+        background: var(--canvas);
+        color: var(--ink);
+        font-family: var(--font);
+        font-size: 16px;
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .page { max-width: 1480px; margin: 0 auto; padding: 44px 56px 96px; }
+
+      /* masthead */
+      .masthead {
+        display: flex; align-items: baseline; justify-content: space-between;
+        padding-bottom: 22px; border-bottom: 1px solid var(--border);
+      }
+      .wordmark { display: flex; align-items: center; }
+      .wordmark img { height: 36px; width: auto; display: block; }
+      .masthead .meta { font-family: var(--mono); font-size: 12px; color: var(--ink-2); letter-spacing: 0.02em; }
+
+      /* hero */
+      .hero { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 72px; align-items: end; padding: 72px 0 64px; }
+      .hero h1 { font-size: 108px; line-height: 0.92; letter-spacing: -0.05em; font-weight: 700; }
+      .hero .lede { margin-top: 26px; max-width: 44ch; font-size: 19px; line-height: 1.5; color: var(--ink-2); }
+      .hero .lede strong { color: var(--ink); font-weight: 600; }
+      .tagline { margin-top: 34px; display: flex; gap: 18px; align-items: center; font-family: var(--mono); font-size: 12px; color: var(--ink-2); }
+      .tagline b { color: var(--accent-text); font-weight: 500; }
+
+      /* timeline */
+      .timeline { position: relative; padding-top: 10px; }
+      .timeline .tc { font-family: var(--mono); font-size: 13px; color: var(--ink); margin-bottom: 14px; letter-spacing: 0.04em; }
+      .timeline .tc span { color: var(--accent-text); }
+      .ruler { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; color: var(--ink-2); border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+      .tracks { position: relative; display: flex; flex-direction: column; gap: 6px; padding-top: 14px; }
+      .track { display: flex; gap: 4px; height: 54px; }
+      .blk { background: var(--surface-2); border: 1px solid var(--border); border-radius: 2px; position: relative; }
+      .blk.hot { background: color-mix(in srgb, var(--accent) 16%, var(--surface-1)); border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+      .blk small { position: absolute; left: 8px; bottom: 6px; font-family: var(--mono); font-size: 9px; color: var(--ink-2); }
+      .blk.hot small { color: var(--accent-text); }
+      .track.caps .blk { height: 26px; }
+      .playhead { position: absolute; left: 38%; top: 46px; bottom: -6px; width: 1px; background: var(--accent); }
+      .playhead::before { content: ""; position: absolute; top: -7px; left: -5px; width: 11px; height: 11px; background: var(--accent); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+
+      /* sections */
+      section { border-top: 1px solid var(--border); padding-top: 30px; margin-top: 84px; }
+      .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; margin-bottom: 30px; }
+      .sec-head h2 { font-size: 15px; font-weight: 600; letter-spacing: 0.01em; }
+      .sec-head p { font-size: 14px; color: var(--ink-2); max-width: 62ch; text-align: right; }
+
+      /* logo */
+      .logo-grid { display: grid; grid-template-columns: 1.2fr 1.2fr 0.65fr; gap: 12px; }
+      .logo-item .cap { margin-top: 10px; font-family: var(--mono); font-size: 11px; color: var(--ink-2); }
+      .logo-plate { display: grid; place-items: center; border: 1px solid var(--border); border-radius: 24px; min-height: 170px; padding: 28px; }
+      .logo-plate.dark { background: var(--surface-1); }
+      .logo-plate.light { background: #f4f6f1; border-color: #dde2d9; }
+      .logo-plate img { height: 52px; width: auto; max-width: 100%; }
+      .logo-plate img.mark { height: 76px; }
+      .logo-rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--border); }
+      .logo-rules b { display: block; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+      .logo-rules p { font-size: 13px; color: var(--ink-2); }
+
+      /* palette */
+      .swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+      .swatch { }
+      .swatch .chip { height: 104px; border: 1px solid var(--border); border-radius: 14px; }
+      .swatch .name { margin-top: 9px; font-size: 13px; font-weight: 600; }
+      .swatch .hex { font-family: var(--mono); font-size: 11px; color: var(--ink-2); }
+
+      /* type */
+      .type-rows { display: flex; flex-direction: column; }
+      .type-row { display: grid; grid-template-columns: 190px 1fr; gap: 32px; padding: 22px 0; border-top: 1px solid var(--border); align-items: baseline; }
+      .type-row:first-child { border-top: 0; padding-top: 0; }
+      .type-row .label { font-size: 13px; color: var(--ink-2); }
+      .type-row .label em { display: block; font-family: var(--mono); font-style: normal; font-size: 11px; margin-top: 3px; }
+      .spec-display { font-size: 84px; line-height: 0.94; letter-spacing: -0.05em; font-weight: 700; }
+      .spec-head { font-size: 40px; line-height: 1.06; letter-spacing: -0.03em; font-weight: 600; }
+      .spec-body { font-size: 17px; line-height: 1.6; max-width: 62ch; color: var(--ink-2); }
+      .spec-mono { font-family: var(--mono); font-size: 13px; color: var(--ink); letter-spacing: 0.02em; }
+      .spec-mono span { color: var(--accent-text); }
+
+      /* components */
+      .components { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; }
+      .comp { border-top: 1px solid var(--border); padding-top: 16px; }
+      .comp .cap { font-size: 12px; color: var(--ink-2); margin-bottom: 18px; }
+      .stack { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+
+      .btn { font-family: var(--font); font-size: 14px; font-weight: 600; border-radius: 999px; padding: 12px 22px; border: 1px solid transparent; cursor: pointer; }
+      .btn.primary { background: var(--accent); color: #fff; }
+      .btn.secondary { background: var(--surface-2); color: var(--ink); border-color: var(--border); }
+      .btn.ghost { background: transparent; color: var(--ink-2); }
+
+      .field { width: 100%; background: var(--surface-1); border: 1px solid var(--border); border-radius: 999px; padding: 12px 20px; font-family: var(--mono); font-size: 13px; color: var(--ink); }
+      .field.focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+      .field .val { color: var(--link); }
+      .field .name { color: var(--accent-text); }
+
+      .tagchip { display: inline-flex; align-items: center; gap: 2px; font-family: var(--mono); font-size: 12px; background: color-mix(in srgb, var(--accent) 12%, var(--surface-1)); border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border)); border-radius: 999px; padding: 6px 12px; }
+      .tagchip .br { color: var(--ink-2); }
+      .tagchip .nm { color: var(--accent-text); }
+      .tagchip .vl { color: var(--link); }
+
+      .meter { width: 100%; }
+      .meter .row { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--mono); font-size: 12px; }
+      .meter .row b { font-weight: 500; color: var(--ink); }
+      .meter .badge { font-family: var(--mono); font-size: 10px; color: var(--positive); border: 1px solid color-mix(in srgb, var(--positive) 40%, var(--border)); border-radius: 999px; padding: 2px 7px; }
+      .meter .bar { margin-top: 9px; height: 4px; background: var(--surface-2); position: relative; border-radius: 999px; }
+      .meter .bar i { position: absolute; inset: 0 auto 0 0; width: 34%; background: var(--accent); border-radius: 999px; }
+      .meter .bar u { position: absolute; top: -4px; bottom: -4px; left: 62%; width: 1px; background: var(--border); }
+
+      .asset { width: 100%; border-radius: 24px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-1); }
+      .asset img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; filter: saturate(0) contrast(1.1); }
+      .asset .info { padding: 10px 12px; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+      .asset .info b { font-size: 13px; font-weight: 600; }
+      .asset .info span { font-family: var(--mono); font-size: 10px; color: var(--ink-2); }
+      .lic { font-family: var(--mono); font-size: 9px; color: var(--positive); border: 1px solid color-mix(in srgb, var(--positive) 35%, var(--border)); border-radius: 999px; padding: 2px 6px; }
+
+      /* editor */
+      .editor-wrap { position: relative; background: var(--surface-1); border: 1px solid var(--border); border-radius: 28px; padding: 30px 34px 34px; }
+      .editor-bar { display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); font-size: 11px; color: var(--ink-2); padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+      .editor-bar .live { color: var(--accent-text); }
+      .editor { margin-top: 20px; position: relative; }
+      .line { display: grid; grid-template-columns: 34px 1fr; gap: 18px; padding: 7px 0; font-size: 19px; line-height: 1.5; letter-spacing: -0.01em; }
+      .line .n { font-family: var(--mono); font-size: 11px; color: #6a756c; padding-top: 6px; text-align: right; }
+      .line .t { color: var(--ink); }
+      .line.active { background: color-mix(in srgb, var(--surface-2) 60%, transparent); margin: 0 -34px; padding-left: 34px; padding-right: 34px; }
+      .tag { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+      .tag .br { color: #5d675f; }
+      .tag .nm { color: var(--accent-text); }
+      .tag .vl { color: var(--link); }
+      .caret { display: inline-block; width: 2px; height: 22px; background: var(--accent); vertical-align: -4px; margin-left: 2px; }
+
+      .suggest { position: absolute; right: 0; top: 118px; width: 300px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 20px; padding: 8px; box-shadow: 0 24px 60px rgba(0,0,0,0.55); }
+      .suggest .item { display: grid; grid-template-columns: 14px 74px 1fr; gap: 10px; align-items: baseline; padding: 8px 10px; border-radius: 12px; }
+      .suggest .item.on { background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
+      .suggest .item .k { font-family: var(--mono); font-size: 10px; color: var(--ink-2); }
+      .suggest .item .nm { font-family: var(--mono); font-size: 12px; color: var(--accent-text); }
+      .suggest .item .d { font-size: 12px; color: var(--ink-2); }
+
+      /* workflow */
+      .acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; }
+      .act { padding: 0 26px; border-left: 1px solid var(--border); }
+      .act:first-child { border-left: 0; padding-left: 0; }
+      .act .num { font-family: var(--mono); font-size: 11px; color: var(--ink-2); }
+      .act h3 { margin-top: 10px; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+      .act p { margin-top: 8px; font-size: 14px; color: var(--ink-2); max-width: 30ch; }
+      .act.on h3 { color: var(--accent-text); }
+      .act.on .num { color: var(--accent-text); }
+
+      /* review */
+      .review { display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 40px; align-items: start; }
+      .frame { position: relative; border: 1px solid var(--border); border-radius: 28px; overflow: hidden; background: #000; }
+      .frame img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; filter: saturate(0) contrast(1.15) brightness(0.85); }
+      .frame .cap { position: absolute; left: 0; right: 0; bottom: 9%; text-align: center; font-size: 34px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+      .frame .cap span { background: rgba(11, 13, 12, 0.68); padding: 6px 14px; border-radius: 6px; }
+      .frame .cap em { font-style: normal; color: var(--accent-text); }
+      .sel { position: absolute; left: 18%; right: 18%; bottom: 6.5%; height: 64px; border: 2px solid var(--accent); border-radius: 6px; }
+      .sel::before, .sel::after { content: ""; position: absolute; width: 7px; height: 7px; background: var(--accent); }
+      .sel::before { left: -4px; top: -4px; }
+      .sel::after { right: -4px; bottom: -4px; }
+      .pin { position: absolute; right: 12%; bottom: 19%; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; font-family: var(--mono); font-size: 12px; display: grid; place-items: center; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
+
+      .notes { display: flex; flex-direction: column; gap: 14px; }
+      .note { border-left: 2px solid var(--accent); padding: 2px 0 2px 14px; }
+      .note .meta { font-family: var(--mono); font-size: 10px; color: var(--ink-2); margin-bottom: 4px; }
+      .note p { font-size: 14px; line-height: 1.5; }
+      .note.approved { border-left-color: var(--positive); }
+      .note.approved .meta { color: var(--positive); }
+
+      /* principles */
+      .principles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; }
+      .principle { border-top: 1px solid var(--border); padding-top: 14px; }
+      .principle b { display: block; font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+      .principle p { font-size: 13px; color: var(--ink-2); }
+
+      footer { margin-top: 84px; padding-top: 18px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; color: var(--ink-2); }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="masthead">
+        <div class="wordmark"><img src="./logo-lockup.png" alt="Redline" /></div>
+        <div class="meta">brand board v0.1&nbsp;&nbsp;&nbsp;2026-11-29</div>
+      </header>
+
+      <section class="hero" style="border-top:0;margin-top:0;padding-top:72px">
+        <div>
+          <h1>Write the cut.</h1>
+          <p class="lede">
+            A script that renders. Each line is a shot, each tag a cue, and the playhead
+            tells you the truth <strong>before you pay for the render.</strong>
+          </p>
+          <div class="tagline"><span>Script to screen, without the suite.</span><b>Draft on keyframes. Pay for the render once.</b></div>
+        </div>
+        <div class="timeline" aria-hidden="true">
+          <div class="tc">00:02:14<span>:08</span></div>
+          <div class="ruler"><span>00:00</span><span>00:10</span><span>00:20</span><span>00:30</span><span>00:40</span></div>
+          <div class="tracks">
+            <div class="track">
+              <div class="blk" style="width:22%"><small>b-roll</small></div>
+              <div class="blk" style="width:18%"><small>meme</small></div>
+              <div class="blk hot" style="width:30%"><small>title</small></div>
+              <div class="blk" style="width:30%"><small>screen</small></div>
+            </div>
+            <div class="track caps">
+              <div class="blk" style="width:40%"></div>
+              <div class="blk hot" style="width:24%"></div>
+              <div class="blk" style="width:36%"></div>
+            </div>
+          </div>
+          <div class="playhead"></div>
+        </div>
+      </section>
+
+      <section>
+        <div class="sec-head">
+          <h2>Logo</h2>
+          <p>Use the lockup where there is room. The mark alone below 120px wide.</p>
+        </div>
+        <div class="logo-grid">
+          <div class="logo-item">
+            <div class="logo-plate dark"><img src="./logo-lockup.png" alt="Redline lockup" /></div>
+            <div class="cap">Lockup on dark</div>
+          </div>
+          <div class="logo-item">
+            <div class="logo-plate light"><img src="./logo-lockup.png" alt="Redline lockup on light" /></div>
+            <div class="cap">Lockup on light</div>
+          </div>
+          <div class="logo-item">
+            <div class="logo-plate dark"><img class="mark" src="./logo-mark.png" alt="Redline mark" /></div>
+            <div class="cap">Mark</div>
+          </div>
+        </div>
+        <div class="logo-rules">
+          <div><b>Clear space</b><p>Keep the height of one bar free on every side.</p></div>
+          <div><b>Minimum size</b><p>Lockup 120px wide; mark 24px.</p></div>
+          <div><b>Don't</b><p>Recolour, stretch, outline, or place on signal red.</p></div>
+        </div>
+      </section>
+
+      <section>
+        <div class="sec-head">
+          <h2>Colour</h2>
+          <p>One signal. Everything else is ink and shadow.</p>
+        </div>
+        <div class="swatches">
+          <div class="swatch"><div class="chip" style="background:#0b0d0c"></div><div class="name">Canvas</div><div class="hex">#0B0D0C</div></div>
+          <div class="swatch"><div class="chip" style="background:#151917"></div><div class="name">Surface 1</div><div class="hex">#151917</div></div>
+          <div class="swatch"><div class="chip" style="background:#212723"></div><div class="name">Surface 2</div><div class="hex">#212723</div></div>
+          <div class="swatch"><div class="chip" style="background:#343d35"></div><div class="name">Border</div><div class="hex">#343D35</div></div>
+          <div class="swatch"><div class="chip" style="background:#f7f9f3"></div><div class="name">Ink</div><div class="hex">#F7F9F3</div></div>
+          <div class="swatch"><div class="chip" style="background:#adb7ac"></div><div class="name">Ink 2</div><div class="hex">#ADB7AC</div></div>
+          <div class="swatch"><div class="chip" style="background:#d14318"></div><div class="name">Signal</div><div class="hex">#D14318</div></div>
+          <div class="swatch"><div class="chip" style="background:#b93710"></div><div class="name">Signal pressed</div><div class="hex">#B93710</div></div>
+          <div class="swatch"><div class="chip" style="background:#ff7a52"></div><div class="name">Signal text</div><div class="hex">#FF7A52</div></div>
+          <div class="swatch"><div class="chip" style="background:#4dddaa"></div><div class="name">Approve</div><div class="hex">#4DDDAA</div></div>
+          <div class="swatch"><div class="chip" style="background:#f9bd62"></div><div class="name">Warning</div><div class="hex">#F9BD62</div></div>
+          <div class="swatch"><div class="chip" style="background:#b5d9ff"></div><div class="name">Link</div><div class="hex">#B5D9FF</div></div>
+        </div>
+      </section>
+
+      <section>
+        <div class="sec-head">
+          <h2>Type</h2>
+          <p>Hanken Grotesk carries the voice. Geist Mono keeps time.</p>
+        </div>
+        <div class="type-rows">
+          <div class="type-row"><div class="label">Display<em>84 / 700 / -0.05</em></div><div class="spec-display">Cut to the beat.</div></div>
+          <div class="type-row"><div class="label">Headline<em>40 / 600 / -0.03</em></div><div class="spec-head">The rough cut is the argument.</div></div>
+          <div class="type-row"><div class="label">Body<em>17 / 400 / 1.6</em></div><div class="spec-body">Write the line the way you would say it. Drop a tag where the picture changes, and the studio handles the cut. Nothing is hidden behind a timeline you cannot read.</div></div>
+          <div class="type-row"><div class="label">Mono<em>13 / 400 / 0.02</em></div><div class="spec-mono">00:02:14:08 &nbsp; <span>[zoom: in 1.1x]</span> &nbsp; 1080×1920 &nbsp; 42.3s</div></div>
+        </div>
+      </section>
+
+      <section>
+        <div class="sec-head">
+          <h2>Controls</h2>
+          <p>Quiet by default. The frame is the loud part.</p>
+        </div>
+        <div class="components">
+          <div class="comp">
+            <div class="cap">Actions</div>
+            <div class="stack">
+              <button class="btn primary">Render draft</button>
+              <button class="btn secondary">Send note</button>
+              <button class="btn ghost">Skip for now</button>
+            </div>
+          </div>
+          <div class="comp">
+            <div class="cap">Field</div>
+            <div class="stack" style="width:100%">
+              <div class="field focus"><span class="br">[</span><span class="name">broll</span>: <span class="val">rooftop-sunset.mp4</span><span class="br">]</span></div>
+              <div class="tagchip"><span class="br">[</span><span class="nm">zoom</span><span class="br">:</span> <span class="vl">in 1.1x</span><span class="br">]</span></div>
+            </div>
+          </div>
+          <div class="comp">
+            <div class="cap">Runtime</div>
+            <div class="meter">
+              <div class="row"><b>00:42.3</b><span class="badge">short 9:16</span></div>
+              <div class="bar"><i></i><u></u></div>
+              <div class="row" style="margin-top:8px"><span>under 90s</span><span>target 00:45</span></div>
+            </div>
+          </div>
+          <div class="comp">
+            <div class="cap">Asset</div>
+            <div class="asset">
+              <img src="./frame.jpg" alt="" />
+              <div class="info"><b>rooftop-sunset.mp4</b><span class="lic">licensed</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="sec-head">
+          <h2>Write</h2>
+          <p>Tags are technical annotations, not markup. Narration stays readable.</p>
+        </div>
+        <div class="editor-wrap">
+          <div class="editor-bar"><span>episode 12 · the four minute edit</span><span class="live">● draft ready in 00:42</span></div>
+          <div class="editor">
+            <div class="line"><div class="n">1</div><div class="t">Most people think editing takes hours. <span class="tag"><span class="br">[</span><span class="nm">meme</span><span class="br">:</span> <span class="vl">confused.gif</span><span class="br">]</span></span> <span class="tag"><span class="br">[</span><span class="nm">cut</span><span class="br">]</span></span></div></div>
+            <div class="line active"><div class="n">2</div><div class="t">I made this one in four minutes. <span class="tag"><span class="br">[</span><span class="nm">broll</span><span class="br">:</span> <span class="vl">keyboard.mp4</span><span class="br">]</span></span> <span class="tag"><span class="br">[</span><span class="nm">zoom</span><span class="br">:</span> <span class="vl">in 1.1x</span><span class="br">]</span></span><span class="caret"></span></div></div>
+            <div class="line"><div class="n">3</div><div class="t">Here is the trick. <span class="tag"><span class="br">[</span><span class="nm">pause</span><span class="br">:</span> <span class="vl">0.4</span><span class="br">]</span></span> <span class="tag"><span class="br">[</span><span class="nm">emphasis</span><span class="br">:</span> <span class="vl">trick</span><span class="br">]</span></span></div></div>
+            <div class="line"><div class="n">4</div><div class="t">It is just code with a clock. <span class="tag"><span class="br">[</span><span class="nm">title</span><span class="br">:</span> <span class="vl">kinetic</span><span class="br">]</span></span></div></div>
+          </div>
+          <div class="suggest" aria-hidden="true">
+            <div class="item on"><span class="k">↵</span><span class="nm">broll</span><span class="d">Full-frame footage</span></div>
+            <div class="item"><span class="k">·</span><span class="nm">meme</span><span class="d">Reaction image or clip</span></div>
+            <div class="item"><span class="k">·</span><span class="nm">zoom</span><span class="d">Camera move</span></div>
+            <div class="item"><span class="k">·</span><span class="nm">title</span><span class="d">Generated text motion</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="sec-head">
+          <h2>Four acts</h2>
+          <p>Write, draft, review, render. The expensive step comes last.</p>
+        </div>
+        <div class="acts">
+          <div class="act on">
+            <div class="num">01</div>
+            <h3>Write</h3>
+            <p>Type the script. Tags suggest themselves, assets show thumbnails, runtime updates as you go.</p>
+          </div>
+          <div class="act">
+            <div class="num">02</div>
+            <h3>Draft</h3>
+            <p>One click produces keyframes and a layout manifest — no full render yet.</p>
+          </div>
+          <div class="act">
+            <div class="num">03</div>
+            <h3>Review</h3>
+            <p>Scrub, select an element, leave a note on the exact caption or shot.</p>
+          </div>
+          <div class="act">
+            <div class="num">04</div>
+            <h3>Render</h3>
+            <p>Approved drafts render high-res, with shorts cut from the same source.</p>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="sec-head">
+          <h2>Review</h2>
+          <p>Notes attach to elements, not to a timestamp nobody can find again.</p>
+        </div>
+        <div class="review">
+          <div class="frame">
+            <img src="./frame.jpg" alt="" />
+            <div class="cap"><span>Here is the <em>trick.</em></span></div>
+            <div class="sel"></div>
+            <div class="pin">1</div>
+          </div>
+          <div class="notes">
+            <div class="note">
+              <div class="meta">comment 1 · 00:00:07 · caption</div>
+              <p>Hold the caption until “four minutes” lands, then bring the accent in.</p>
+            </div>
+            <div class="note">
+              <div class="meta">comment 2 · 00:00:12 · b-roll</div>
+              <p>This clip repeats the opening. Swap for the keyboard shot.</p>
+            </div>
+            <div class="note approved">
+              <div class="meta">approved · draft 3</div>
+              <p>Render 1080p and cut two shorts from 00:04–00:18 and 00:31–00:47.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="sec-head">
+          <h2>Principles</h2>
+          <p>What keeps it from looking like every other tool.</p>
+        </div>
+        <div class="principles">
+          <div class="principle"><b>Red is a signal.</b><p>Playhead, active act, primary action, selection. Never a surface.</p></div>
+          <div class="principle"><b>Type does the hierarchy.</b><p>Scale and space before boxes, borders and shadows.</p></div>
+          <div class="principle"><b>Time is structure.</b><p>Ticks, rails and mono timecodes tell you where you are.</p></div>
+          <div class="principle"><b>Motion answers action.</b><p>One orchestrated reveal; no ambient animation.</p></div>
+        </div>
+      </section>
+
+      <footer><span>Redline brand board</span><span>Hanken Grotesk and Geist Mono. Kozzi tokens.</span></footer>
+    </div>
+  </body>
+</html>

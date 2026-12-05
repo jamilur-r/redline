@@ -18,6 +18,8 @@ type PreviewClip = {
   motion?: VisualMotion | null;
   /** Resolved generated/library support image for motion scenes. */
   supportUrl?: string | null;
+  /** Position among timeline visuals, so recipe palettes match the export. */
+  timelineIndex?: number;
 };
 
 type PreviewPrevious = {
@@ -59,6 +61,7 @@ function sceneSpecKey(clip: PreviewClip | null | undefined): string {
     clip.sceneSpec ? JSON.stringify(clip.sceneSpec) : "",
     clip.thumbUrl ?? "",
     clip.supportUrl ?? "",
+    clip.timelineIndex ?? 0,
   ].join("|");
 }
 
@@ -357,6 +360,7 @@ const VisualPreview = forwardRef<VisualPreviewHandle>(function VisualPreview(_, 
           active.motion ?? null,
           window.location.origin,
           active.supportUrl ?? undefined,
+          active.timelineIndex,
         )
       : "";
   if (sceneLike && !activeHtml) return null;
@@ -377,6 +381,7 @@ const VisualPreview = forwardRef<VisualPreviewHandle>(function VisualPreview(_, 
           previousScene.clip.motion ?? null,
           window.location.origin,
           previousScene.clip.supportUrl ?? undefined,
+          previousScene.clip.timelineIndex,
         )
       : "";
 

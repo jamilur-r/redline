@@ -28,6 +28,12 @@ export interface CompositionOptions {
   gsapUrl: string;
   /** default false (export: <video muted>); preview passes true. */
   videoAudio?: boolean;
+  /**
+   * Overrides the palette index used by the "titleCard" recipe. Export cycles
+   * colors by clip position; the single-clip preview always shows index 0
+   * (a black card), so preview passes the clip's real timeline position here.
+   */
+  titleCardPaletteIndex?: number;
 }
 
 function escapeHtml(value: string): string {
@@ -1550,6 +1556,7 @@ function renderMotionClip(
   width: number,
   height: number,
   resolveAsset: (url: string) => string,
+  titleCardPaletteIndex?: number,
 ): CopyBlock {
   const recipe = clip.spec.recipe ?? "kinetic";
   const support = renderSupport(clip.spec, clip, index, width, height, resolveAsset, clip.start);
@@ -1564,7 +1571,11 @@ function renderMotionClip(
       rendered = renderMotionCardClip(clip, index);
       break;
     case "titleCard":
-      rendered = renderTitleCardClip(clip, index);
+      rendered = renderTitleCardClip(
+        clip,
+        index,
+        titleCardPaletteIndex ?? index,
+      );
       break;
     case "reveal":
       rendered = renderRevealClip(clip, index, width, height, supportInset);
@@ -1767,6 +1778,7 @@ export function renderCompositionHtml(options: CompositionOptions): string {
         width,
         height,
         options.resolveAsset,
+        options.titleCardPaletteIndex,
       );
     } else {
       rendered = renderLibraryClip(
@@ -2106,13 +2118,14 @@ ${[blobs, kicker, body, support, bar].filter(Boolean).join("\n")}
 function renderTitleCardClip(
   clip: Extract<CompositionClip, { kind: "motion" }>,
   index: number,
+  paletteIndex?: number,
 ): CopyBlock {
   const spec = clip.spec;
   const palette = [
     { background: "#0b0d0c", text: "#f7f9f3", muted: "#adb7ac" },
     { background: "#f7f9f3", text: "#0b0d0c", muted: "#5b6157" },
     { background: "#d14318", text: "#f7f9f3", muted: "rgba(247, 249, 243, 0.72)" },
-  ][index % 3];
+  ][(paletteIndex ?? index) % 3];
 
   const { words } = kineticWords(spec);
   const lines = titleLines(words);
@@ -2123,7 +2136,7 @@ function renderTitleCardClip(
   const title = lines
     .map(
       (line, lineIndex) =>
-        `<div class="card-line" id="clip-${index}-line-${lineIndex}">${escapeHtml(line.join(" "))}</div>`,
+        `<div class="card-line" id="clip-${index}-line-${lineIndex}" style="color: ${palette.text};">${escapeHtml(line.join(" "))}</div>`,
     )
     .join("");
   const support =

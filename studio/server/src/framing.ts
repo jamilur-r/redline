@@ -127,9 +127,11 @@ function keywordTransition(message: string): VisualTransition | null {
 
 function keywordRecipe(message: string): SceneRecipe | null {
   const text = message.toLowerCase();
-  if (/\bcard\b|\bplain\b/.test(text)) return "card";
+  // Check "title card" before plain "card" so the full-screen Modern Titles
+  // style wins when the user names it explicitly.
   if (/\btitle ?card\b|\bbold title\b|\bmodern title\b/.test(text))
     return "titleCard";
+  if (/\bcard\b|\bplain\b/.test(text)) return "card";
   if (/\bunderline\b/.test(text)) return "underline";
   if (/\btypewriter\b|\btype it\b|\btyping\b/.test(text)) return "typewriter";
   if (/\bcount(?:er|ing| up)?\b/.test(text)) return "count";
@@ -499,7 +501,7 @@ export async function planVisualEdit(
         "Actions you may pick:",
         '- "motion": change framing. Return motion: {"type":"zoom-in"|"zoom-out"|"pan-left"|"pan-right"|"still","focusX":0..1,"focusY":0..1,"amount":1..2}.',
         '- "copy": rewrite the on-screen copy of a scene or motion clip. Return copy: {"title":"≤4 words","kicker":"≤3 UPPERCASE words","text":"≤12 words","accent":"signal"|"approve"|"ink","align":"left"|"center"}. Never use copy on a library clip.',
-        '- "recipe": change the animation recipe, and optionally the icon and copy. Return recipe and optional icon/copy. Motion clips accept reveal, rise, highlight, underline, typewriter, count, split, kinetic or card. Image/scene captions only use reveal, rise, highlight or typewriter; other values fall back to reveal.',
+        '- "recipe": change the animation recipe, and optionally the icon and copy. Return recipe and optional icon/copy. Motion clips accept reveal, rise, highlight, underline, typewriter, count, split, kinetic, card or titleCard. Image/scene captions only use reveal, rise, highlight or typewriter; other values fall back to reveal.',
         '- "transition": change the edit transition into this clip. Return transition: {"type":"crossfade"|"slide"|"wipe"|"whip","direction":"left"|"right"|"up"|"down","duration":0.25-0.6}. Direction applies to slide, wipe and whip.',
         '- "treatment": switch how the beat is covered. treatment "motion" turns it into a text/motion scene keeping the copy but dropping the image. treatment "library" uses a catalog asset when the user names one; return assetId from the catalog.',
         '- "regenerate": only for scene clips and only when the user explicitly asks to regenerate or replace the image. Optionally return imagePrompt describing the replacement.',

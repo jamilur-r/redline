@@ -360,6 +360,10 @@ export default function Timeline({
       sceneSpec: sceneLike ? clip.sceneSpec ?? null : null,
       motion: clip.motion ?? null,
       supportUrl: supportUrlFor(clip),
+      timelineIndex: visualsRef.current
+        .slice()
+        .sort((a, b) => a.start - b.start)
+        .findIndex((item) => item.id === clip.id),
     };
   }
 

@@ -15,6 +15,8 @@ export function renderSceneHtml(
   clipMotion: VisualMotion | null,
   origin: string,
   supportUrl?: string,
+  /** Real timeline position of the clip, so "titleCard" preview matches export. */
+  paletteIndex?: number,
 ): string {
   const resolveAsset = (url: string) =>
     url.startsWith("http") ? url : `${origin}${url}`;
@@ -45,6 +47,7 @@ export function renderSceneHtml(
     duration,
     width: 1920,
     height: 1080,
+    titleCardPaletteIndex: paletteIndex,
     resolveAsset,
     fontsUrl: `${origin}/fonts`,
     gsapUrl: `${origin}/vendor/gsap.min.js`,

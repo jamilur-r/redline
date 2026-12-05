@@ -110,12 +110,12 @@ services:
     runtime: nvidia
     environment:
       NVIDIA_VISIBLE_DEVICES: all
-      HF_HOME: /root/.cache/huggingface
+      HF_HOME: /home/u/.cache/huggingface
       QWEN_MODEL: Qwen/Qwen3-TTS-12Hz-1.7B-Base
       IDLE_UNLOAD_SECONDS: "900"
     volumes:
       - ./media:/data
-      - qwen_cache:/root/.cache/huggingface
+      - qwen_cache:/home/u/.cache/huggingface
     shm_size: "4gb"
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:9881/health', timeout=3)\""]
@@ -137,7 +137,7 @@ services:
       TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD: "1"
     volumes:
       - ./media:/data
-      - voice_cache:/root/.cache
+      - voice_cache:/home/u/.cache
     depends_on:
       - qwen-tts
     healthcheck:

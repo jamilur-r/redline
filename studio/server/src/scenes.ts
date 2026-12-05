@@ -30,6 +30,7 @@ export type {
 export const SCENE_RECIPES: readonly SceneRecipe[] = [
   "kinetic",
   "card",
+  "titleCard",
   "reveal",
   "rise",
   "highlight",

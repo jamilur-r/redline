@@ -10,15 +10,19 @@ export type SceneMotion = "zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "s
 export type SceneAccent = "signal" | "approve" | "ink";
 export type SceneAlign = "left" | "center";
 /**
- * Motion-clip treatment. "kinetic" animates a loose phrase cluster and "card"
- * is the quiet copy block. The reveal/rise/highlight/underline/typewriter/
- * count/split recipes are the fuller typographic layouts. Scene captions use
- * the reveal/rise/highlight/typewriter subset; any other recipe falls back to
+ * Motion-clip treatment. "kinetic" is the Glass & Glow style: text enters per
+ * line with a blur→sharp fade and a small upward drift over slowly drifting
+ * frosted blobs (default). "titleCard" is the Modern Titles style: a
+ * full-screen solid card with one heavy bold title. "card" is the quiet copy
+ * block. The reveal/rise/highlight/underline/typewriter/count/split recipes
+ * are the fuller typographic layouts. Scene captions use the
+ * reveal/rise/highlight/typewriter subset; any other recipe falls back to
  * reveal there. Absent means "rise" for motion clips.
  */
 export type SceneRecipe =
   | "kinetic"
   | "card"
+  | "titleCard"
   | "reveal"
   | "rise"
   | "highlight"

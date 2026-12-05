@@ -1543,94 +1543,6 @@ ${copy.html}
   return { html, tweens: copy.tweens };
 }
 
-/**
- * Kinetic typography: each word pops in at a different size, position and
- * rotation; when the next word arrives every earlier word shrinks, fades back
- * and rotates away. Fully deterministic from a hash of the clip id + word.
- */
-function renderKineticClip(
-  clip: Extract<CompositionClip, { kind: "motion" }>,
-  index: number,
-  width: number,
-  height: number,
-  shiftYVh = 0,
-): CopyBlock {
-  const spec = clip.spec;
-  const { words, fromText } = kineticWords(spec);
-  const layouts = kineticLayout(spec.title, words, width, height, shiftYVh);
-  const step = clampNumber(
-    (clip.duration - 1.1) / Math.max(1, words.length),
-    0.5,
-    0.85,
-  );
-  const wordStart = (wordIndex: number) => clip.start + 0.15 + wordIndex * step;
-  const accent = accentColor(spec.accent);
-
-  const lines: string[] = [
-    `    <div class="kinetic-ghost" id="clip-${index}-ghost" style="font-size: ${ghostSizeVw(layouts[0].word)}vw;">${escapeHtml(layouts[0].word)}</div>`,
-    `    <div class="kinetic-bar" id="clip-${index}-bar"></div>`,
-  ];
-
-  const kicker =
-    typeof spec.kicker === "string" && spec.kicker.trim()
-      ? `    <div class="kicker kinetic-kicker" id="clip-${index}-kicker">${escapeHtml(spec.kicker)}</div>\n`
-      : "";
-  if (kicker) lines.push(kicker.trimEnd());
-
-  const wordHtml = layouts.map(
-    (layout, wordIndex) =>
-      `    <div class="kinetic-word" id="clip-${index}-word-${wordIndex}" style="left: ${calcCenter(layout.xVw, "vw")}; top: ${calcCenter(layout.yVh, "vh")}; font-size: ${layout.sizeVw}vw; color: ${layout.hero ? accent : "#f7f9f3"};">${escapeHtml(layout.word)}</div>`,
-  );
-  lines.push(...wordHtml);
-
-  const showSupport =
-    fromText === 0 && typeof spec.text === "string" && spec.text.trim() !== "";
-  const support = showSupport
-    ? `    <div class="kinetic-support" id="clip-${index}-support-copy">${escapeHtml(spec.text)}</div>`
-    : "";
-  if (support) lines.push(support);
-
-  const html = `  <div class="clip scene kinetic" id="clip-${index}" data-start="${seconds(clip.start)}" data-duration="__DUR_${index}__" data-track-index="0">
-${SUPPORT_SLOT}
-${lines.join("\n")}
-  </div>`;
-
-  const tweens: string[] = [];
-  tweens.push(
-    `tl.fromTo("#clip-${index}-bar", { scaleX: 0 }, { scaleX: 1, duration: ${clipDuration(clip.duration)}, ease: "none" }, ${seconds(clip.start)});`,
-  );
-  tweens.push(
-    `tl.fromTo("#clip-${index}-ghost", { scale: 1, opacity: 0.03, xPercent: -50, yPercent: -50 }, { scale: 1.06, opacity: 0.03, duration: ${clipDuration(clip.duration)}, ease: "none", xPercent: -50, yPercent: -50 }, ${seconds(clip.start)});`,
-  );
-  if (kicker) {
-    tweens.push(
-      `tl.fromTo("#clip-${index}-kicker", { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, ${seconds(clip.start + 0.1)});`,
-    );
-  }
-
-  layouts.forEach((layout, wordIndex) => {
-    tweens.push(
-      `tl.fromTo("#clip-${index}-word-${wordIndex}", { scale: 0.15, opacity: 0, rotation: ${layout.fromRotation}, xPercent: -50, yPercent: -50 }, { scale: 1, opacity: 1, rotation: ${layout.rotation}, duration: 0.45, ease: "back.out(1.7)", xPercent: -50, yPercent: -50 }, ${seconds(wordStart(wordIndex))});`,
-    );
-    if (wordIndex >= 1) {
-      for (let previous = 0; previous < wordIndex; previous += 1) {
-        const recessed = layouts[previous];
-        tweens.push(
-          `tl.to("#clip-${index}-word-${previous}", { scale: 0.5, opacity: 0.4, rotation: ${recessed.recedeRotation}, duration: 0.35, ease: "power2.out", xPercent: -50, yPercent: -50 }, ${seconds(wordStart(wordIndex))});`,
-        );
-      }
-    }
-  });
-
-  if (support) {
-    const lastStart = wordStart(words.length - 1);
-    tweens.push(
-      `tl.fromTo("#clip-${index}-support-copy", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, ${seconds(lastStart + 0.45)});`,
-    );
-  }
-
-  return { html, tweens };
-}
 
 function renderMotionClip(
   clip: Extract<CompositionClip, { kind: "motion" }>,
@@ -1639,19 +1551,20 @@ function renderMotionClip(
   height: number,
   resolveAsset: (url: string) => string,
 ): CopyBlock {
-  const recipe = clip.spec.recipe ?? "rise";
+  const recipe = clip.spec.recipe ?? "kinetic";
   const support = renderSupport(clip.spec, clip, index, width, height, resolveAsset, clip.start);
   const supportInset = support?.inset === true;
 
   let rendered: CopyBlock;
   switch (recipe) {
-    case "kinetic": {
-      const shift = supportInset && height <= width ? 10 : 0;
-      rendered = renderKineticClip(clip, index, width, height, shift);
+    case "kinetic":
+      rendered = renderGlassGlowClip(clip, index);
       break;
-    }
     case "card":
       rendered = renderMotionCardClip(clip, index);
+      break;
+    case "titleCard":
+      rendered = renderTitleCardClip(clip, index);
       break;
     case "reveal":
       rendered = renderRevealClip(clip, index, width, height, supportInset);
@@ -1677,7 +1590,7 @@ function renderMotionClip(
       break;
   }
 
-  if (recipe !== "kinetic" && recipe !== "card") {
+  if (recipe !== "kinetic" && recipe !== "card" && recipe !== "titleCard") {
     rendered = {
       html: `  <div class="clip scene recipe" id="clip-${index}" data-start="${seconds(clip.start)}" data-duration="__DUR_${index}__" data-track-index="0">
 ${SUPPORT_SLOT}
@@ -1916,6 +1829,21 @@ export function renderCompositionHtml(options: CompositionOptions): string {
   .kinetic-support { position: absolute; left: 6vw; bottom: 6vw; z-index: 4; font-size: 1.6vw; line-height: 1.35; color: #d9e0d7; max-width: 62vw; opacity: 0; }
   .kinetic-ghost { position: absolute; left: 50%; top: 50%; white-space: nowrap; font-family: "Hanken Grotesk", system-ui, sans-serif; font-weight: 600; letter-spacing: -0.03em; line-height: 0.95; color: #f7f9f3; opacity: 0; z-index: 0; }
   .kinetic-bar { position: absolute; left: 6vw; bottom: 2.4vw; width: 88vw; height: 0.35vw; background: #d14318; transform-origin: left center; transform: scaleX(0); z-index: 3; }
+  .glass { background: #0b0d0c; overflow: hidden; }
+  .glass-blob { position: absolute; border-radius: 46% 54% 58% 42% / 52% 44% 56% 48%; z-index: 0; }
+  .glass-kicker { position: absolute; left: 6vw; top: 6vw; z-index: 4; font-family: "Geist Mono", ui-monospace, monospace; font-size: 1.05vw; letter-spacing: 0.16em; color: #adb7ac; text-transform: uppercase; opacity: 0; }
+  .glass-kicker.centered { left: 0; right: 0; text-align: center; }
+  .glass-support.centered { left: 15vw; text-align: center; }
+  .glass-body { position: absolute; left: 6vw; top: 34vh; width: 88vw; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 0.6vw; }
+  .glass-body.centered { align-items: center; text-align: center; }
+  .glass-line { font-family: "Hanken Grotesk", system-ui, sans-serif; font-size: 6.4vw; font-weight: 700; letter-spacing: -0.03em; line-height: 1.06; color: #f7f9f3; opacity: 0; filter: blur(12px); }
+  .glass-support { position: absolute; left: 6vw; bottom: 9vw; z-index: 4; font-size: 1.6vw; line-height: 1.35; color: #d9e0d7; max-width: 62vw; opacity: 0; }
+  .glass-bar { position: absolute; left: 6vw; bottom: 2.4vw; width: 88vw; height: 0.35vw; background: #d14318; transform-origin: left center; transform: scaleX(0); z-index: 3; }
+  .title-card { overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .card-content { display: flex; flex-direction: column; align-items: center; gap: 1.6vw; text-align: center; opacity: 0; }
+  .card-kicker { font-family: "Geist Mono", ui-monospace, monospace; font-size: 1.1vw; letter-spacing: 0.22em; text-transform: uppercase; }
+  .card-line { font-family: "Hanken Grotesk", system-ui, sans-serif; font-size: 8.6vw; font-weight: 800; letter-spacing: -0.03em; line-height: 0.98; opacity: 0; }
+  .card-support { font-size: 1.6vw; line-height: 1.35; max-width: 62vw; opacity: 0; }
   .recipe-stack { position: absolute; display: flex; flex-direction: column; z-index: 3; }
   .recipe-title { font-family: "Hanken Grotesk", system-ui, sans-serif; font-weight: 600; letter-spacing: -0.035em; color: #f7f9f3; line-height: 1.02; }
   .recipe-kicker { font-family: "Geist Mono", ui-monospace, monospace; letter-spacing: 0.16em; color: #adb7ac; text-transform: uppercase; line-height: 1.3; }
@@ -1996,87 +1924,241 @@ function kineticWords(spec: SceneSpec): KineticWords {
   return { words, fromText };
 }
 
-interface KineticWordLayout {
-  word: string;
-  sizeVw: number;
-  xVw: number;
-  yVh: number;
-  rotation: number;
-  recedeRotation: number;
-  fromRotation: number;
-  hero: boolean;
+/** Split the title words into 1–2 visually balanced lines. */
+function titleLines(words: string[]): string[][] {
+  if (words.length <= 2) return [words];
+  const splitAt = Math.ceil(words.length / 2);
+  return [words.slice(0, splitAt), words.slice(splitAt)];
+}
+
+interface BlobSpec {
+  /** Size in vmax units, colour rgba, blur radius px, drift distance in vmax. */
+  size: number;
+  x: number;
+  y: number;
+  background: string;
+  blur: number;
+  driftX: number;
+  driftY: number;
+  duration: number;
+  delay: number;
 }
 
 /**
- * Deterministic word placement. The last word is the hero (17–21vw); earlier
- * words are 9–15vw. Offsets are a loose cluster around centre, clamped so a
- * nowrap word stays inside the 8vw/8vh safe area for either aspect ratio.
+ * Frosted blobs for the Glass & Glow background: two soft coloured glows and
+ * one translucent white glass shape. Fully deterministic from the phrase.
  */
-function kineticLayout(
-  phrase: string,
-  words: string[],
-  width: number,
-  height: number,
-  shiftYVh = 0,
-): KineticWordLayout[] {
-  const pxPerVw = width / 100;
-  const pxPerVh = height / 100;
-  // Rough average advance of Hanken Grotesk 600 at -0.03em tracking.
-  const advance = 0.56;
-  const shiftPx = shiftYVh * pxPerVh;
-  return words.map((word, index) => {
-    const hero = index === words.length - 1;
-    // Seed from the on-screen phrase, never the clip id: the preview passes a
-    // synthetic id while export uses the DB uuid, and both must lay out alike.
-    const seed = `${phrase}|${word}|${index}`;
-    const min = hero ? 17 : 9;
-    const max = hero ? 21 : 15;
-    let sizeVw = min + unit(`${seed}|size`) * (max - min);
+function glassBlobs(phrase: string, accent: string): BlobSpec[] {
+  const warm = accent === "#d14318" ? "226, 77, 34" : "74, 144, 226";
+  return [
+    {
+      size: 46 + unit(`${phrase}|blob-a`) * 14,
+      x: 12 + unit(`${phrase}|blob-a-x`) * 14,
+      y: 8 + unit(`${phrase}|blob-a-y`) * 16,
+      background: `radial-gradient(circle at 50% 50%, rgba(${warm}, 0.42), rgba(${warm}, 0) 70%)`,
+      blur: 26,
+      driftX: 6 + unit(`${phrase}|drift-a-x`) * 4,
+      driftY: -4 - unit(`${phrase}|drift-a-y`) * 4,
+      duration: 7 + unit(`${phrase}|dur-a`) * 3,
+      delay: 0,
+    },
+    {
+      size: 40 + unit(`${phrase}|blob-b`) * 12,
+      x: 62 + unit(`${phrase}|blob-b-x`) * 20,
+      y: 42 + unit(`${phrase}|blob-b-y`) * 22,
+      background:
+        "radial-gradient(circle at 50% 50%, rgba(86, 108, 232, 0.34), rgba(86, 108, 232, 0) 70%)",
+      blur: 26,
+      driftX: -5 - unit(`${phrase}|drift-b-x`) * 4,
+      driftY: 4 + unit(`${phrase}|drift-b-y`) * 4,
+      duration: 8 + unit(`${phrase}|dur-b`) * 3,
+      delay: 0.4,
+    },
+    {
+      size: 34 + unit(`${phrase}|blob-c`) * 10,
+      x: 30 + unit(`${phrase}|blob-c-x`) * 24,
+      y: 38 + unit(`${phrase}|blob-c-y`) * 20,
+      background:
+        "radial-gradient(circle at 42% 40%, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05) 60%, rgba(255, 255, 255, 0) 74%)",
+      blur: 14,
+      driftX: 3 + unit(`${phrase}|drift-c-x`) * 3,
+      driftY: -3 - unit(`${phrase}|drift-c-y`) * 3,
+      duration: 9 + unit(`${phrase}|dur-c`) * 4,
+      delay: 0.8,
+    },
+  ];
+}
 
-    // Shrink an unusually long nowrap word so it cannot spill past 8vw margins.
-    const maxHalfWidthPx = (50 - 8) * pxPerVw;
-    const fullWidthPx = word.length * sizeVw * advance * pxPerVw;
-    if (fullWidthPx / 2 > maxHalfWidthPx) {
-      sizeVw = (maxHalfWidthPx * 2) / (word.length * advance * pxPerVw);
-    }
+/** Deterministically colour 1–2 emphasis words inside the title, spread so
+ * they land in different visual lines when there are two. */
+function accentWordIndexes(words: string[], phrase: string): Set<number> {
+  const indexes = new Set<number>();
+  if (words.length < 2) {
+    indexes.add(0);
+    return indexes;
+  }
+  const half = Math.floor(words.length / 2);
+  indexes.add(Math.floor(unit(`${phrase}|accent-1`) * half));
+  if (words.length >= 4) {
+    indexes.add(
+      half + Math.floor(unit(`${phrase}|accent-2`) * (words.length - half)),
+    );
+  }
+  return indexes;
+}
 
-    const sizePx = sizeVw * pxPerVw;
-    const halfWidthPx = (word.length * sizeVw * advance * pxPerVw) / 2;
-    const halfHeightPx = (sizePx * 0.95) / 2;
-    const maxOffsetX = Math.max(0, maxHalfWidthPx - halfWidthPx);
-    const maxOffsetY = Math.max(0, (50 - 8) * pxPerVh - halfHeightPx);
-    const rawX = (unit(`${seed}|x`) * 2 - 1) * 16 * pxPerVw; // ±16vw cluster
-    const rawY = (unit(`${seed}|y`) * 2 - 1) * 12 * pxPerVh; // ±12vh cluster
-    const xPx = clampNumber(rawX, -maxOffsetX, maxOffsetX);
-    const yPx = clampNumber(rawY + shiftPx, -maxOffsetY, maxOffsetY);
-    const rotation = (unit(`${seed}|rotation`) * 2 - 1) * 14;
-    const away =
-      rotation > 0.5
-        ? 1
-        : rotation < -0.5
-          ? -1
-          : unit(`${seed}|away`) > 0.5
-            ? 1
-            : -1;
-    const recedeRotation = rotation + away * 7;
-    const fromRotation = rotation + (unit(`${seed}|from`) > 0.5 ? 10 : -10);
+function renderGlassGlowClip(
+  clip: Extract<CompositionClip, { kind: "motion" }>,
+  index: number,
+): CopyBlock {
+  const spec = clip.spec;
+  const accent = accentColor(spec.accent);
+  const { words, fromText } = kineticWords(spec);
+  const phrase = typeof spec.title === "string" ? spec.title : words.join(" ");
+  const lines = titleLines(words);
+  const accents = accentWordIndexes(words, phrase);
+  const showSupport =
+    fromText === 0 && typeof spec.text === "string" && spec.text.trim() !== "";
+  const centered = isCenter(spec);
 
-    return {
-      word,
-      sizeVw: round(sizeVw, 2),
-      xVw: round(xPx / pxPerVw, 2),
-      yVh: round(yPx / pxPerVh, 2),
-      rotation: round(rotation, 2),
-      recedeRotation: round(recedeRotation, 2),
-      fromRotation: round(fromRotation, 2),
-      hero,
-    };
+  const blobs = glassBlobs(phrase, accent)
+    .map(
+      (blob, blobIndex) =>
+        `    <div class="glass-blob" id="clip-${index}-blob-${blobIndex}" style="left: ${blob.x}%; top: ${blob.y}%; width: ${round(blob.size, 1)}vmax; height: ${round(blob.size, 1)}vmax; background: ${blob.background}; filter: blur(${blob.blur}px);"></div>`,
+    )
+    .join("\n");
+
+  const kicker =
+    typeof spec.kicker === "string" && spec.kicker.trim()
+      ? `    <div class="glass-kicker${centered ? " centered" : ""}" id="clip-${index}-kicker">${escapeHtml(spec.kicker)}</div>`
+      : "";
+
+  const bodyHtml = lines
+    .map((lineWords, lineIndex) => {
+      const offset = lineIndex === 0 ? 0 : lines[0].length;
+      const text = lineWords
+        .map((word, i) => {
+          const position = offset + i;
+          return accents.has(position)
+            ? `<span style="color: ${accent};">${escapeHtml(word)}</span>`
+            : escapeHtml(word);
+        })
+        .join(" ");
+      return `      <div class="glass-line" id="clip-${index}-line-${lineIndex}">${text}</div>`;
+    })
+    .join("\n");
+  const body = `    <div class="glass-body${centered ? " centered" : ""}" id="clip-${index}-body">\n${bodyHtml}\n    </div>`;
+
+  const support = showSupport
+    ? `    <div class="glass-support${centered ? " centered" : ""}" id="clip-${index}-support">${escapeHtml(spec.text)}</div>`
+    : "";
+  const bar = `    <div class="glass-bar" id="clip-${index}-bar"></div>`;
+
+  const html = `  <div class="clip scene glass" id="clip-${index}" data-start="${seconds(clip.start)}" data-duration="__DUR_${index}__" data-track-index="0">
+${SUPPORT_SLOT}
+${[blobs, kicker, body, support, bar].filter(Boolean).join("\n")}
+  </div>`;
+
+  const tweens: string[] = [];
+
+  // Background: infinite yoyo drift, decoupled from the text entrance.
+  glassBlobs(phrase, accent).forEach((blob, blobIndex) => {
+    const delay = blob.delay > 0 ? `, delay: ${seconds(blob.delay)}` : "";
+    tweens.push(
+      `tl.fromTo("#clip-${index}-blob-${blobIndex}", { xPercent: -50, yPercent: -50, scale: 1 }, { xPercent: -50, yPercent: -50, scale: 1.1, x: ${round(blob.driftX, 1)}, y: ${round(blob.driftY, 1)}, duration: ${seconds(blob.duration)}, ease: "sine.inOut", repeat: -1, yoyo: true${delay} }, ${seconds(clip.start)});`,
+    );
   });
+
+  tweens.push(
+    `tl.fromTo("#clip-${index}-bar", { scaleX: 0 }, { scaleX: 1, duration: ${clipDuration(clip.duration)}, ease: "none" }, ${seconds(clip.start)});`,
+  );
+
+  if (kicker) {
+    tweens.push(
+      `tl.fromTo("#clip-${index}-kicker", { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, ${seconds(clip.start + 0.1)});`,
+    );
+  }
+
+  // Text: per line, blur 12px → sharp, opacity 0 → 1, y +22 → 0. No rotation.
+  lines.forEach((_, lineIndex) => {
+    const delay = lineIndex === 0 ? 0.2 : 0.2 + lineIndex * 0.14;
+    tweens.push(
+      `tl.fromTo("#clip-${index}-line-${lineIndex}", { opacity: 0, y: 22, filter: "blur(12px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.9, ease: "power3.out" }, ${seconds(clip.start + delay)});`,
+    );
+  });
+
+  if (support) {
+    const supportStart = 0.2 + lines.length * 0.14 + 0.35;
+    tweens.push(
+      `tl.fromTo("#clip-${index}-support", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, ${seconds(clip.start + supportStart)});`,
+    );
+  }
+
+  return { html, tweens };
 }
 
-/** Ghost backdrop size: 34vw, shrunk for long words so it stays in frame. */
-function ghostSizeVw(word: string): number {
-  const advance = 0.56;
-  const fit = 88 / Math.max(1, word.length * advance);
-  return round(Math.max(4, Math.min(34, fit)), 2);
+/**
+ * Modern Titles: one full-screen solid card (black / white / red, cycling by
+ * clip index) with a single heavy bold title. Entrance is a fast fade with a
+ * subtle scale settle (0.96 → 1). Support copy fades in after; the exit is
+ * whatever the next clip does — a hard cut. No rotation, no skew.
+ */
+function renderTitleCardClip(
+  clip: Extract<CompositionClip, { kind: "motion" }>,
+  index: number,
+): CopyBlock {
+  const spec = clip.spec;
+  const palette = [
+    { background: "#0b0d0c", text: "#f7f9f3", muted: "#adb7ac" },
+    { background: "#f7f9f3", text: "#0b0d0c", muted: "#5b6157" },
+    { background: "#d14318", text: "#f7f9f3", muted: "rgba(247, 249, 243, 0.72)" },
+  ][index % 3];
+
+  const { words } = kineticWords(spec);
+  const lines = titleLines(words);
+  const kicker =
+    typeof spec.kicker === "string" && spec.kicker.trim()
+      ? `    <div class="card-kicker" id="clip-${index}-kicker" style="color: ${palette.muted};">${escapeHtml(spec.kicker)}</div>`
+      : "";
+  const title = lines
+    .map(
+      (line, lineIndex) =>
+        `<div class="card-line" id="clip-${index}-line-${lineIndex}">${escapeHtml(line.join(" "))}</div>`,
+    )
+    .join("");
+  const support =
+    typeof spec.text === "string" && spec.text.trim() !== ""
+      ? `    <div class="card-support" id="clip-${index}-support" style="color: ${palette.muted};">${escapeHtml(spec.text)}</div>`
+      : "";
+
+  const html = `  <div class="clip scene title-card" id="clip-${index}" data-start="${seconds(clip.start)}" data-duration="__DUR_${index}__" data-track-index="0" style="background: ${palette.background};">
+${SUPPORT_SLOT}
+    <div class="card-content" id="clip-${index}-content">
+${[kicker, title, support]
+  .filter(Boolean)
+  .map((line) => "      " + line)
+  .join("\n")}
+    </div>
+  </div>`;
+
+  const tweens: string[] = [];
+  // One entrance tween for the whole card content: fade + scale settle.
+  tweens.push(
+    `tl.fromTo("#clip-${index}-content", { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.45, ease: "power3.out" }, ${seconds(clip.start + 0.05)});`,
+  );
+  lines.forEach((_, lineIndex) => {
+    const delay = 0.05 + lineIndex * 0.1;
+    tweens.push(
+      `tl.fromTo("#clip-${index}-line-${lineIndex}", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, ${seconds(clip.start + delay)});`,
+    );
+  });
+  if (support) {
+    tweens.push(
+      `tl.fromTo("#clip-${index}-support", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.35, ease: "power2.out" }, ${seconds(clip.start + 0.55)});`,
+    );
+  }
+
+  return { html, tweens };
 }
+
+

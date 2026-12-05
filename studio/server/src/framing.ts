@@ -80,9 +80,16 @@ function isIcon(value: unknown): value is SceneIcon {
   return typeof value === "string" && SCENE_ICONS.includes(value as SceneIcon);
 }
 
-/** The user explicitly wants the quiet copy block instead of kinetic type. */
+/** The user explicitly wants the quiet copy block instead of animated type. */
 function wantsCard(message: string): boolean {
   return /\b(?:plain|simple|quiet|minimal|card)\b|\bno (?:animation|animated|kinetic|motion|movement)\b/i.test(
+    message,
+  );
+}
+
+/** The user explicitly asks for the bold full-screen title-card style. */
+function wantsTitleCard(message: string): boolean {
+  return /\b(?:title ?card|bold title|full[- ]screen title|solid card|modern title)\b|\bbold\b/i.test(
     message,
   );
 }
@@ -93,6 +100,7 @@ function wantsSupportRemoved(message: string): boolean {
     message,
   );
 }
+
 
 function wantsIconRemoved(message: string): boolean {
   return /\b(?:no|without|remove|drop|delete|hide|kill)\s+(?:the\s+|that\s+|this\s+)?(?:icon|pictogram|symbol)\b/i.test(
@@ -120,6 +128,8 @@ function keywordTransition(message: string): VisualTransition | null {
 function keywordRecipe(message: string): SceneRecipe | null {
   const text = message.toLowerCase();
   if (/\bcard\b|\bplain\b/.test(text)) return "card";
+  if (/\btitle ?card\b|\bbold title\b|\bmodern title\b/.test(text))
+    return "titleCard";
   if (/\bunderline\b/.test(text)) return "underline";
   if (/\btypewriter\b|\btype it\b|\btyping\b/.test(text)) return "typewriter";
   if (/\bcount(?:er|ing| up)?\b/.test(text)) return "count";
@@ -387,9 +397,14 @@ async function patchFor(
         applyCopy(baseSpec(clip), data.copy ?? data.sceneSpec),
       );
       if (wantsSupportRemoved(message)) spec = withoutSupport(spec);
-      // Treatment -> motion is kinetic by default; only an explicit plain-card
-      // request switches it to the quiet copy block.
-      spec.recipe = wantsCard(message) ? "card" : "rise";
+      // Treatment -> motion is Glass & Glow by default; an explicit bold
+      // title-card request switches to Modern Titles, a plain-card one to the
+      // quiet copy block.
+      spec.recipe = wantsTitleCard(message)
+        ? "titleCard"
+        : wantsCard(message)
+          ? "card"
+          : "kinetic";
       return {
         patch: { kind: "motion", sceneSpec: spec },
         note: note || "Switched to a motion scene.",

@@ -8,11 +8,19 @@ import {
 } from "./fill.ts";
 import { completeChat } from "./providers.ts";
 import {
+  imageCaptionRecipe,
   imagePromptFor,
   normalizeMotion,
+  normalizeTransition,
+  SCENE_ICONS,
+  SCENE_RECIPES,
+  type SceneIcon,
   type SceneMotion,
+  type SceneRecipe,
   type SceneSpec,
+  type TransitionType,
   type VisualMotion,
+  type VisualTransition,
 } from "./scenes.ts";
 
 export interface FramingClip {
@@ -39,6 +47,8 @@ export interface VisualEditPatch {
   assetId?: string | null;
   asset?: VisualEditAsset;
   sceneSpec?: SceneSpec;
+  /** The edit transition into this clip. */
+  transition?: VisualTransition;
 }
 
 export interface VisualEditResult {
@@ -58,6 +68,18 @@ function clipped(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object";
+}
+
+function isRecipe(value: unknown): value is SceneRecipe {
+  return typeof value === "string" && SCENE_RECIPES.includes(value as SceneRecipe);
+}
+
+function isIcon(value: unknown): value is SceneIcon {
+  return typeof value === "string" && SCENE_ICONS.includes(value as SceneIcon);
+}
+
 /** The user explicitly wants the quiet copy block instead of kinetic type. */
 function wantsCard(message: string): boolean {
   return /\b(?:plain|simple|quiet|minimal|card)\b|\bno (?:animation|animated|kinetic|motion|movement)\b/i.test(
@@ -65,7 +87,50 @@ function wantsCard(message: string): boolean {
   );
 }
 
-function keywordPlan(message: string): VisualEditResult | null {
+/** "drop the image" / "remove the photo" strips the companion visual. */
+function wantsSupportRemoved(message: string): boolean {
+  return /\b(?:drop|remove|delete|ditch|lose|hide|kill)\s+(?:the\s+|that\s+|this\s+)?(?:image|photo|picture|support|inset|backdrop)\b|\bno\s+(?:image|photo|picture|support|inset|backdrop)\b|\bwithout\s+(?:the\s+|any\s+)?(?:image|photo|picture|support)\b/i.test(
+    message,
+  );
+}
+
+function wantsIconRemoved(message: string): boolean {
+  return /\b(?:no|without|remove|drop|delete|hide|kill)\s+(?:the\s+|that\s+|this\s+)?(?:icon|pictogram|symbol)\b/i.test(
+    message,
+  );
+}
+
+function keywordTransition(message: string): VisualTransition | null {
+  const text = message.toLowerCase();
+  let type: TransitionType | null = null;
+  if (/\bwhip\b/.test(text)) type = "whip";
+  else if (/\bwipe\b/.test(text)) type = "wipe";
+  else if (/\bcross-?fade\b|\bdissolve\b/.test(text)) type = "crossfade";
+  if (!type) return null;
+  let direction: NonNullable<VisualTransition["direction"]> = "right";
+  if (type !== "crossfade") {
+    if (/\bleft\b/.test(text)) direction = "left";
+    else if (/\bright\b/.test(text)) direction = "right";
+    else if (/\bup\b/.test(text)) direction = "up";
+    else if (/\bdown\b/.test(text)) direction = "down";
+  }
+  return normalizeTransition({ type, direction, duration: 0.4 });
+}
+
+function keywordRecipe(message: string): SceneRecipe | null {
+  const text = message.toLowerCase();
+  if (/\bcard\b|\bplain\b/.test(text)) return "card";
+  if (/\bunderline\b/.test(text)) return "underline";
+  if (/\btypewriter\b|\btype it\b|\btyping\b/.test(text)) return "typewriter";
+  if (/\bcount(?:er|ing| up)?\b/.test(text)) return "count";
+  if (/\bsplit(?: screen)?\b/.test(text)) return "split";
+  if (/\bhighlight\b/.test(text)) return "highlight";
+  if (/\bkinetic\b/.test(text)) return "kinetic";
+  if (/\brise\b|\bslide up\b|\bfloat in\b/.test(text)) return "rise";
+  return null;
+}
+
+function keywordPlan(message: string, clip: FramingClip): VisualEditResult | null {
   const text = message.toLowerCase();
   let type: SceneMotion | null = null;
   if (/\b(?:zoom|push|punch|move|get) ?in\b|\bcloser\b|\btighten\b/.test(text)) {
@@ -79,24 +144,40 @@ function keywordPlan(message: string): VisualEditResult | null {
   } else if (/\bstill\b|\bstatic\b|\bstop moving\b|\bno (?:motion|movement)\b/.test(text)) {
     type = "still";
   }
-  if (!type) return null;
+  if (type) {
+    let focusX = 0.5;
+    let focusY = 0.5;
+    if (/\bleft\b/.test(text)) focusX = 0.32;
+    else if (/\bright\b/.test(text)) focusX = 0.68;
+    if (/\btop\b/.test(text)) focusY = 0.3;
+    else if (/\bbottom\b/.test(text)) focusY = 0.7;
 
-  let focusX = 0.5;
-  let focusY = 0.5;
-  if (/\bleft\b/.test(text)) focusX = 0.32;
-  else if (/\bright\b/.test(text)) focusX = 0.68;
-  if (/\btop\b/.test(text)) focusY = 0.3;
-  else if (/\bbottom\b/.test(text)) focusY = 0.7;
+    const amount = /\bmore\b|\bstrong|\bdramatic\b|\bclose\b/.test(text)
+      ? 1.4
+      : /\bsubtle\b|\bslight\b|\blittle\b/.test(text)
+        ? 1.08
+        : 1.2;
 
-  const amount = /\bmore\b|\bstrong|\bdramatic\b|\bclose\b/.test(text)
-    ? 1.4
-    : /\bsubtle\b|\bslight\b|\blittle\b/.test(text)
-      ? 1.08
-      : 1.2;
+    const motion = normalizeMotion({ type, focusX, focusY, amount });
+    if (motion) return { patch: { motion }, note: "Framing updated." };
+  }
 
-  const motion = normalizeMotion({ type, focusX, focusY, amount });
-  if (!motion) return null;
-  return { patch: { motion }, note: "Framing updated." };
+  const transition = keywordTransition(message);
+  if (transition) {
+    return { patch: { transition }, note: "Transition updated." };
+  }
+
+  if (clip.kind !== "library") {
+    const recipe = keywordRecipe(message);
+    if (recipe) {
+      const spec = baseSpec(clip);
+      spec.recipe =
+        spec.style === "collage" ? imageCaptionRecipe(recipe) : recipe;
+      return { patch: { sceneSpec: spec }, note: "Animation updated." };
+    }
+  }
+
+  return null;
 }
 
 function parseJson(raw: string): Record<string, unknown> | null {
@@ -137,7 +218,7 @@ function baseSpec(clip: FramingClip): SceneSpec {
     motion: clip.motion?.type ?? "zoom-in",
     accent: "signal",
     align: "left",
-    recipe: "kinetic",
+    recipe: "rise",
   };
 }
 
@@ -164,11 +245,25 @@ function applyCopy(spec: SceneSpec, raw: unknown): SceneSpec {
   if (MOTIONS.includes(value.motion as SceneMotion)) {
     next.motion = value.motion as SceneMotion;
   }
+  if (isRecipe(value.recipe)) {
+    next.recipe =
+      next.style === "collage"
+        ? imageCaptionRecipe(value.recipe)
+        : value.recipe;
+  }
+  if (isIcon(value.icon)) next.icon = value.icon;
   return next;
 }
 
 function withoutImage(spec: SceneSpec): SceneSpec {
   return { ...spec, style: "motion", image: undefined };
+}
+
+function withoutSupport(spec: SceneSpec): SceneSpec {
+  if (!spec.support) return { ...spec };
+  const next: SceneSpec = { ...spec };
+  delete next.support;
+  return next;
 }
 
 function assetFor(item: LibraryCatalogItem): VisualEditAsset {
@@ -199,6 +294,22 @@ function pickLibraryAsset(
   return named[0] ?? null;
 }
 
+/** Accept an object, a type string or flat type/direction/duration fields. */
+function transitionInput(data: Record<string, unknown>): unknown {
+  if (isRecord(data.transition)) return data.transition;
+  if (typeof data.transition === "string") {
+    return {
+      type: data.transition,
+      direction: data.direction,
+      duration: data.duration,
+    };
+  }
+  if (typeof data.type === "string") {
+    return { type: data.type, direction: data.direction, duration: data.duration };
+  }
+  return null;
+}
+
 async function patchFor(
   data: Record<string, unknown>,
   message: string,
@@ -223,16 +334,62 @@ async function patchFor(
           "Library clips have no on-screen copy. Ask me to switch it to a motion scene first.",
       };
     }
-    const spec = applyCopy(baseSpec(clip), data.copy ?? data.sceneSpec);
+    let spec = applyCopy(baseSpec(clip), data.copy ?? data.sceneSpec);
+    if (wantsSupportRemoved(message)) spec = withoutSupport(spec);
     return { patch: { sceneSpec: spec }, note: note || "Copy updated." };
+  }
+
+  if (action === "recipe") {
+    if (clip.kind === "library") {
+      return {
+        patch: null,
+        note:
+          note ||
+          "Library clips have no animation style. Ask me to switch it to a motion scene first.",
+      };
+    }
+    const copySource = data.copy ?? data.sceneSpec;
+    const requested =
+      data.recipe ?? (isRecord(copySource) ? copySource.recipe : undefined);
+    const recipe = isRecipe(requested) ? requested : keywordRecipe(message);
+    if (!recipe) {
+      return {
+        patch: null,
+        note:
+          note ||
+          'Pick an animation: reveal, rise, highlight, underline, typewriter, count, split, kinetic or card.',
+      };
+    }
+    const spec = applyCopy(baseSpec(clip), data.copy ?? data.sceneSpec);
+    spec.recipe =
+      spec.style === "collage" ? imageCaptionRecipe(recipe) : recipe;
+    const icon = data.icon ?? (isRecord(copySource) ? copySource.icon : undefined);
+    if (isIcon(icon)) spec.icon = icon;
+    else if (wantsIconRemoved(message)) delete spec.icon;
+    return { patch: { sceneSpec: spec }, note: note || "Animation updated." };
+  }
+
+  if (action === "transition") {
+    const transition =
+      normalizeTransition(transitionInput(data)) ?? keywordTransition(message);
+    if (!transition) {
+      return {
+        patch: null,
+        note: note || "Pick a transition: crossfade, slide, wipe or whip.",
+      };
+    }
+    return { patch: { transition }, note: note || "Transition updated." };
   }
 
   if (action === "treatment") {
     if (data.treatment === "motion") {
-      const spec = withoutImage(applyCopy(baseSpec(clip), data.copy ?? data.sceneSpec));
+      let spec = withoutImage(
+        applyCopy(baseSpec(clip), data.copy ?? data.sceneSpec),
+      );
+      if (wantsSupportRemoved(message)) spec = withoutSupport(spec);
       // Treatment -> motion is kinetic by default; only an explicit plain-card
       // request switches it to the quiet copy block.
-      spec.recipe = wantsCard(message) ? "card" : "kinetic";
+      spec.recipe = wantsCard(message) ? "card" : "rise";
       return {
         patch: { kind: "motion", sceneSpec: spec },
         note: note || "Switched to a motion scene.",
@@ -310,7 +467,7 @@ async function patchFor(
     patch: null,
     note:
       note ||
-      "Ask me to zoom, reframe, rewrite the copy, switch to a motion scene or library b-roll, or regenerate a scene image.",
+      "Ask me to zoom, reframe, rewrite the copy, change the animation or transition, switch to a motion scene or library b-roll, or regenerate a scene image.",
   };
 }
 
@@ -323,19 +480,23 @@ export async function planVisualEdit(
   if (settings) {
     try {
       const system = [
-        "You edit ONE selected visual clip in a video editor. You can change its framing, its on-screen copy, or how the beat is covered.",
+        "You edit ONE selected visual clip in a video editor. You can change its framing, its on-screen copy, its animation recipe, its icon, its transition, or how the beat is covered.",
         "Actions you may pick:",
         '- "motion": change framing. Return motion: {"type":"zoom-in"|"zoom-out"|"pan-left"|"pan-right"|"still","focusX":0..1,"focusY":0..1,"amount":1..2}.',
         '- "copy": rewrite the on-screen copy of a scene or motion clip. Return copy: {"title":"≤4 words","kicker":"≤3 UPPERCASE words","text":"≤12 words","accent":"signal"|"approve"|"ink","align":"left"|"center"}. Never use copy on a library clip.',
+        '- "recipe": change the animation recipe, and optionally the icon and copy. Return recipe and optional icon/copy. Motion clips accept reveal, rise, highlight, underline, typewriter, count, split, kinetic or card. Image/scene captions only use reveal, rise, highlight or typewriter; other values fall back to reveal.',
+        '- "transition": change the edit transition into this clip. Return transition: {"type":"crossfade"|"slide"|"wipe"|"whip","direction":"left"|"right"|"up"|"down","duration":0.25-0.6}. Direction applies to slide, wipe and whip.',
         '- "treatment": switch how the beat is covered. treatment "motion" turns it into a text/motion scene keeping the copy but dropping the image. treatment "library" uses a catalog asset when the user names one; return assetId from the catalog.',
         '- "regenerate": only for scene clips and only when the user explicitly asks to regenerate or replace the image. Optionally return imagePrompt describing the replacement.',
         '- "note": advice only, no patch.',
+        "When the user asks to drop or remove the image or photo, use \"copy\" with the copy unchanged: the companion image support is removed automatically.",
+        "Icon options: arrow-right, arrow-up, clock, chart, alert, check, bolt, money, phone, brain, rocket, link, target, eye.",
         "Never choose kind \"scene\": a scene is only produced by regeneration.",
         "Generated images follow the Redline collage style: childish bad Photoshop, cut-out photos, torn edges, tape, crayon scribbles, wobbly arrows, no text or logos.",
         options.catalog.length
           ? `Library catalog (${options.catalog.length} assets):\n${JSON.stringify(options.catalog)}`
           : "Library catalog (0 assets): empty — never choose a library treatment.",
-        'Reply ONLY with JSON: {"action":"motion"|"copy"|"treatment"|"regenerate"|"note","motion":{...},"copy":{...},"treatment":"motion"|"library","assetId":"...","imagePrompt":"...","note":"short sentence"}',
+        'Reply ONLY with JSON: {"action":"motion"|"copy"|"recipe"|"transition"|"treatment"|"regenerate"|"note","motion":{...},"copy":{...},"recipe":"rise","icon":"bolt","transition":{"type":"wipe","direction":"right","duration":0.4},"treatment":"motion"|"library","assetId":"...","imagePrompt":"...","note":"short sentence"}',
         "- focusX/focusY keep that point centred (0,0 top-left, 1,1 bottom-right). amount 1.1 is subtle, 1.3 strong, 2 is the maximum.",
       ].join("\n");
       const spec = clip.sceneSpec
@@ -355,7 +516,7 @@ export async function planVisualEdit(
         apiKey: decryptSecret(settings.api_key_encrypted),
         system,
         user,
-        maxTokens: 500,
+        maxTokens: 700,
       });
       const data = parseJson(raw);
       if (data) return await patchFor(data, message, clip, options);
@@ -364,10 +525,10 @@ export async function planVisualEdit(
     }
   }
 
-  const fallback = keywordPlan(message);
+  const fallback = keywordPlan(message, clip);
   if (fallback) return fallback;
   return {
     patch: null,
-    note: "Select a visual clip and ask me to zoom, reframe, rewrite the copy, switch to a motion scene or library b-roll, or regenerate a scene image.",
+    note: "Select a visual clip and ask me to zoom, reframe, rewrite the copy, change the animation or transition, switch to a motion scene or library b-roll, or regenerate a scene image.",
   };
 }

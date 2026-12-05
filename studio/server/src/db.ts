@@ -117,6 +117,7 @@ export interface ProjectVisualRow {
   kind: "library" | "scene" | "motion";
   scene_spec: unknown | null;
   motion: unknown | null;
+  transition: unknown | null;
   created_at: Date;
   updated_at: Date;
   asset_kind: "video" | "image" | null;
@@ -536,6 +537,7 @@ export async function setProjectVisuals(
     kind: "library" | "scene" | "motion";
     sceneSpec: unknown | null;
     motion: unknown | null;
+    transition: unknown | null;
     start: number;
     duration: number;
     sourceStart: number;
@@ -550,8 +552,8 @@ export async function setProjectVisuals(
     for (const clip of clips) {
       await client.query(
         `INSERT INTO project_visuals
-           (id, project_id, asset_id, kind, scene_spec, motion, start, duration, source_start)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+           (id, project_id, asset_id, kind, scene_spec, motion, transition, start, duration, source_start)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
           clip.id,
           projectId,
@@ -559,6 +561,7 @@ export async function setProjectVisuals(
           clip.kind,
           clip.sceneSpec === null ? null : JSON.stringify(clip.sceneSpec),
           clip.motion === null ? null : JSON.stringify(clip.motion),
+          clip.transition === null ? null : JSON.stringify(clip.transition),
           clip.start,
           clip.duration,
           clip.sourceStart,

@@ -14,6 +14,7 @@ export function renderSceneHtml(
   imageUrl: string,
   clipMotion: VisualMotion | null,
   origin: string,
+  supportUrl?: string,
 ): string {
   const resolveAsset = (url: string) =>
     url.startsWith("http") ? url : `${origin}${url}`;
@@ -38,6 +39,7 @@ export function renderSceneHtml(
             duration,
             spec,
             motion: clipMotion,
+            supportUrl: supportUrl ?? null,
           },
     ],
     duration,

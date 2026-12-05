@@ -6,9 +6,11 @@ import { fileURLToPath } from "node:url";
 import { renderCompositionHtml } from "../../shared/composition.ts";
 import type {
   CompositionClip,
+  SceneIcon,
   SceneMotion,
   SceneRecipe,
   SceneSpec,
+  SceneSupport,
 } from "../../shared/types.ts";
 import { config } from "./config.ts";
 import {
@@ -21,7 +23,13 @@ import {
   type ProjectVisualRow,
   type TakeRow,
 } from "./db.ts";
-import { normalizeMotion, SCENE_IMAGE_NAME } from "./scenes.ts";
+import {
+  normalizeMotion,
+  normalizeTransition,
+  SCENE_ICONS,
+  SCENE_RECIPES,
+  SCENE_IMAGE_NAME,
+} from "./scenes.ts";
 
 export type ExportAspect = "16:9" | "9:16";
 
@@ -283,6 +291,36 @@ function sceneMotionOf(raw: unknown): SceneMotion {
     : "zoom-in";
 }
 
+function sceneRecipeOf(raw: unknown): SceneRecipe | undefined {
+  return typeof raw === "string" &&
+    (SCENE_RECIPES as readonly string[]).includes(raw)
+    ? (raw as SceneRecipe)
+    : undefined;
+}
+
+function sceneIconOf(raw: unknown): SceneIcon | undefined {
+  return typeof raw === "string" &&
+    (SCENE_ICONS as readonly string[]).includes(raw)
+    ? (raw as SceneIcon)
+    : undefined;
+}
+
+function sceneSupportOf(raw: unknown): SceneSupport | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const value = raw as Record<string, unknown>;
+  const kind =
+    value.kind === "generated" || value.kind === "library" ? value.kind : null;
+  const slot =
+    value.slot === "inset" || value.slot === "backdrop" ? value.slot : null;
+  if (!kind || !slot) return undefined;
+  return {
+    kind,
+    slot,
+    ...(typeof value.image === "string" ? { image: value.image } : {}),
+    ...(typeof value.assetId === "string" ? { assetId: value.assetId } : {}),
+  };
+}
+
 function sceneSpecOf(row: ProjectVisualRow): SceneSpec {
   const raw = (row.scene_spec ?? {}) as Record<string, unknown>;
   return {
@@ -297,11 +335,42 @@ function sceneSpecOf(row: ProjectVisualRow): SceneSpec {
       raw.accent === "approve" || raw.accent === "ink" ? raw.accent : "signal",
     align: raw.align === "center" ? "center" : "left",
     image: typeof raw.image === "string" ? raw.image : undefined,
-    ...(row.kind === "motion" &&
-    (raw.recipe === "kinetic" || raw.recipe === "card")
-      ? { recipe: raw.recipe as SceneRecipe }
-      : {}),
+    recipe: sceneRecipeOf(raw.recipe),
+    icon: sceneIconOf(raw.icon),
+    support: sceneSupportOf(raw.support),
   };
+}
+
+/** Resolve a motion clip's support image to an absolute disk path. */
+async function supportFileOf(
+  row: ProjectVisualRow,
+  support: SceneSupport | undefined,
+): Promise<string | null> {
+  if (!support) return null;
+  if (support.kind === "generated") {
+    if (!support.image || !SCENE_IMAGE_NAME.test(support.image)) {
+      throw new Error("A motion support image name is invalid.");
+    }
+    const file = path.join(
+      config.MEDIA_DIR,
+      "projects",
+      row.project_id,
+      "scenes",
+      support.image,
+    );
+    const info = await stat(file).catch(() => null);
+    if (!info) throw new Error(`Support image missing: ${support.image}`);
+    return file;
+  }
+  if (!support.assetId) throw new Error("A motion support asset is missing.");
+  const asset = await getLibraryAsset(support.assetId);
+  if (!asset || asset.kind !== "image") {
+    throw new Error("A motion support asset is not an image.");
+  }
+  const file = path.join(config.MEDIA_DIR, asset.dir, asset.original_name);
+  const info = await stat(file).catch(() => null);
+  if (!info) throw new Error("The library support image is missing.");
+  return file;
 }
 
 /** Map the stored visual rows to the shared composition clip union. */
@@ -312,6 +381,7 @@ async function buildCompositionClips(
   for (const row of visuals) {
     const duration = Math.max(0.1, row.duration);
     const motion = normalizeMotion(row.motion);
+    const transition = normalizeTransition(row.transition);
     if (row.kind === "scene") {
       const spec = sceneSpecOf(row);
       if (!spec.image) throw new Error("A generated scene has no image.");
@@ -335,15 +405,20 @@ async function buildCompositionClips(
         spec,
         imageUrl: imageFile,
         motion,
+        transition,
       });
     } else if (row.kind === "motion") {
+      const spec = { ...sceneSpecOf(row), style: "motion" as const, image: undefined };
+      const supportUrl = await supportFileOf(row, spec.support);
       clips.push({
         id: row.id,
         kind: "motion",
         start: row.start,
         duration,
-        spec: { ...sceneSpecOf(row), style: "motion", image: undefined },
+        spec,
         motion,
+        supportUrl,
+        transition,
       });
     } else {
       if (!row.asset_id) throw new Error("A library visual has no asset.");
@@ -363,6 +438,7 @@ async function buildCompositionClips(
         sourceStart: Math.max(0, row.source_start),
         assetDuration: asset.duration,
         motion,
+        transition,
       });
     }
   }
@@ -449,6 +525,7 @@ async function stageCompositionAssets(
   for (const clip of clips) {
     if (clip.kind === "scene") await register(clip.imageUrl);
     else if (clip.kind === "library") await register(clip.fileUrl);
+    else if (clip.supportUrl) await register(clip.supportUrl);
   }
   return (url) => staged.get(url) ?? url;
 }

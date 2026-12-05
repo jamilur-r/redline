@@ -14,11 +14,14 @@ import {
   visualAssetKind,
   type FillBeat,
   type FillJob,
+  type FillMode,
   type VisualMotion,
   type FillScene,
   type LibraryAsset,
   type ProjectMusic,
   type ProjectVisual,
+  type SceneSpec,
+  type SceneSupport,
   type Take,
   type TakeTimeline,
   type TimelineClip,
@@ -232,6 +235,8 @@ export default function Timeline({
   const [trayOpen, setTrayOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [fill, setFill] = useState<FillJob | null>(null);
+  const [fillModeOpen, setFillModeOpen] = useState(false);
+  const [fillStarting, setFillStarting] = useState(false);
   const [thumbsVersion, setThumbsVersion] = useState(0);
   const [buffer, setBuffer] = useState<AudioBuffer | null>(null);
   const [peaks, setPeaks] = useState<Float32Array | null>(null);
@@ -325,12 +330,19 @@ export default function Timeline({
     onVisualSelect?.(id);
   }
 
-  function activeVisualAt(time: number): PreviewVisual | null {
-    const clip = visualsRef.current.find(
-      (item) => time >= item.start - 1e-4 && time < item.start + item.duration - 1e-4,
-    );
-    if (!clip) return null;
-    const localTime = Math.max(0, time - clip.start);
+  function supportUrlFor(clip: ProjectVisual): string | null {
+    const support = clip.sceneSpec?.support;
+    if (!support) return null;
+    if (support.kind === "generated" && support.image) {
+      return `/api/projects/${projectId}/scenes/image/${support.image}`;
+    }
+    if (support.kind === "library" && support.assetId) {
+      return `/api/library/${support.assetId}/file`;
+    }
+    return null;
+  }
+
+  function previewClipOf(clip: ProjectVisual): NonNullable<PreviewVisual["clip"]> {
     const sceneLike = clip.kind === "scene" || clip.kind === "motion";
     const previewKind: NonNullable<PreviewVisual["clip"]>["kind"] =
       clip.kind === "scene" || clip.kind === "motion"
@@ -339,20 +351,67 @@ export default function Timeline({
           ? "image"
           : "video";
     return {
-      clip: {
-        id: clip.id,
-        kind: previewKind,
-        fileUrl: clip.fileUrl,
-        thumbUrl: clip.thumbUrl,
-        title: clip.title,
-        duration: clip.duration,
-        sceneSpec: sceneLike ? clip.sceneSpec ?? null : null,
-        motion: clip.motion ?? null,
-      },
+      id: clip.id,
+      kind: previewKind,
+      fileUrl: clip.fileUrl,
+      thumbUrl: clip.thumbUrl,
+      title: clip.title,
+      duration: clip.duration,
+      sceneSpec: sceneLike ? clip.sceneSpec ?? null : null,
+      motion: clip.motion ?? null,
+      supportUrl: supportUrlFor(clip),
+    };
+  }
+
+  /** The nearest visual that has already ended before `clip` starts. */
+  function precedingVisual(clip: ProjectVisual): ProjectVisual | null {
+    let best: ProjectVisual | null = null;
+    for (const item of visualsRef.current) {
+      if (item.id === clip.id) continue;
+      if (item.start + item.duration > clip.start + 0.001) continue;
+      if (!best || item.start + item.duration > best.start + best.duration) {
+        best = item;
+      }
+    }
+    return best;
+  }
+
+  function activeVisualAt(time: number): PreviewVisual | null {
+    const clip = visualsRef.current.find(
+      (item) => time >= item.start - 1e-4 && time < item.start + item.duration - 1e-4,
+    );
+    if (!clip) return null;
+    const localTime = Math.max(0, time - clip.start);
+    const preview = previewClipOf(clip);
+    const transition = clip.transition ?? null;
+    let entry: PreviewVisual["entry"];
+    if (transition && localTime < transition.duration) {
+      const preceding = precedingVisual(clip);
+      let previous: NonNullable<PreviewVisual["entry"]>["previous"] = null;
+      if (preceding) {
+        const previousClip = previewClipOf(preceding);
+        previous = {
+          clip: previousClip,
+          sourceTime:
+            previousClip.kind === "video"
+              ? preceding.sourceStart + preceding.duration
+              : preceding.duration,
+          localTime: preceding.duration,
+        };
+      }
+      entry = {
+        transition,
+        progress: clamp(localTime / Math.max(0.001, transition.duration), 0, 1),
+        previous,
+      };
+    }
+    return {
+      clip: preview,
       sourceTime:
-        previewKind === "video" ? clip.sourceStart + localTime : localTime,
+        preview.kind === "video" ? clip.sourceStart + localTime : localTime,
       localTime,
       playing: playingRef.current,
+      entry,
     };
   }
 
@@ -637,6 +696,7 @@ export default function Timeline({
       duration: clip.duration,
       sourceStart: sceneLike ? 0 : clip.sourceStart,
       motion: clip.motion ?? null,
+      transition: clip.transition ?? null,
       ...(clip.sceneSpec ? { sceneSpec: clip.sceneSpec } : {}),
     };
   }
@@ -821,6 +881,7 @@ export default function Timeline({
         focusY: 0.5,
         amount: 1.15,
       };
+      const transition = scene.transition ?? null;
       if (treatment === "library" && scene.asset) {
         const asset = scene.asset;
         const duration =
@@ -847,16 +908,28 @@ export default function Timeline({
           thumbUrl: asset.thumbUrl,
           sceneSpec: scene.spec,
           motion,
+          transition,
         };
       }
       const image = scene.spec.image;
       const isMotion = treatment === "motion" || !image;
+      // Library support images arrive as a sibling asset; generated support is
+      // already baked into the scene spec by the server.
+      let spec: SceneSpec = scene.spec;
+      if (isMotion && scene.support) {
+        const support: SceneSupport = {
+          kind: "library",
+          assetId: scene.support.id,
+          slot: scene.spec.support?.slot ?? "inset",
+        };
+        spec = { ...scene.spec, support };
+      }
       return {
         id: newUuid(),
         assetId: null,
         kind: isMotion ? "motion" : "scene",
         assetKind: null,
-        title: scene.spec.title,
+        title: spec.title,
         start: scene.start,
         duration: scene.duration,
         sourceStart: 0,
@@ -866,8 +939,9 @@ export default function Timeline({
           !isMotion && image
             ? `/api/projects/${projectId}/scenes/image/${image}`
             : null,
-        sceneSpec: scene.spec,
+        sceneSpec: spec,
         motion,
+        transition,
       };
     });
     const next = [...visualsRef.current, ...created].sort(
@@ -926,6 +1000,7 @@ export default function Timeline({
     }
 
     if (patch.motion) next.motion = patch.motion;
+    if (patch.transition) next.transition = { ...patch.transition };
     return next;
   }
 
@@ -984,8 +1059,9 @@ export default function Timeline({
     }, 2000);
   }
 
-  async function autoFill(): Promise<void> {
-    if (fill?.state === "running") return;
+  async function chooseFillMode(mode: FillMode): Promise<void> {
+    setFillModeOpen(false);
+    if (fill?.state === "running" || fillStarting) return;
     if (!ready) return;
     if (!canMix) {
       setNotice("Approve a take before filling the visuals.");
@@ -1000,12 +1076,15 @@ export default function Timeline({
       setNotice("Too many empty beats for one fill; fill a section first.");
       return;
     }
+    setFillStarting(true);
     try {
-      const result = await startFill(projectId, beats);
+      const result = await startFill(projectId, beats, mode);
       setFill(result.job);
       pollFill();
     } catch (error) {
       onError(error instanceof Error ? error.message : "The visual fill failed.");
+    } finally {
+      setFillStarting(false);
     }
   }
 
@@ -1406,6 +1485,7 @@ export default function Timeline({
       fileUrl: asset.fileUrl,
       thumbUrl: asset.thumbUrl,
       motion: null,
+      transition: null,
     };
     commitVisuals(
       pushVisuals(visualsRef.current, clip, range.start, range.duration),
@@ -1713,6 +1793,11 @@ export default function Timeline({
   }, [zoom]);
 
   keyHandlerRef.current = (event: KeyboardEvent) => {
+    if (event.key === "Escape" && fillModeOpen) {
+      event.preventDefault();
+      setFillModeOpen(false);
+      return;
+    }
     const target = event.target as HTMLElement | null;
     if (
       target &&
@@ -1971,6 +2056,21 @@ export default function Timeline({
           visualContext.fillRect(x0 + 3, laneTop + laneHeight / 2 - 10, 2, 20);
           visualContext.fillRect(x1 - 5, laneTop + laneHeight / 2 - 10, 2, 20);
         }
+      }
+
+      // A small diamond marks each boundary that enters with a transition.
+      for (const clip of visuals) {
+        if (!clip.transition) continue;
+        const chipX = clamp(clip.start * pps, 6, Math.max(6, width - 6));
+        const chipY = laneTop + 8;
+        visualContext.beginPath();
+        visualContext.moveTo(chipX, chipY - 5);
+        visualContext.lineTo(chipX + 5, chipY);
+        visualContext.lineTo(chipX, chipY + 5);
+        visualContext.lineTo(chipX - 5, chipY);
+        visualContext.closePath();
+        visualContext.fillStyle = "rgba(209, 67, 24, 0.9)";
+        visualContext.fill();
       }
 
       if (dropPreview) {
@@ -2305,15 +2405,19 @@ export default function Timeline({
         <button
           type="button"
           className="btn ghost tl-action"
-          onClick={() => void autoFill()}
-          disabled={!ready || !canMix || fill?.state === "running"}
+          onClick={() => setFillModeOpen(true)}
+          disabled={!ready || !canMix || fill?.state === "running" || fillStarting}
           title={
             canMix
-              ? "Generate filler scenes for every empty visual beat"
+              ? "Fill every empty visual beat with images, text, or both"
               : "Approve a take first"
           }
         >
-          {fill?.state === "running" ? "Filling…" : "Auto-fill"}
+          {fill?.state === "running"
+            ? "Filling…"
+            : fillStarting
+              ? "Starting…"
+              : "Auto-fill"}
         </button>
         <span className="tl-zoom">
           <button
@@ -2404,6 +2508,70 @@ export default function Timeline({
         {saveState === "saving" && <span className="tl-save muted"> · Saving…</span>}
         {saveState === "saved" && <span className="tl-save muted"> · Saved</span>}
       </div>
+
+      {fillModeOpen && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setFillModeOpen(false)}
+        >
+          <div
+            className="modal fill-mode-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="fill-mode-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="kicker mono">Auto-fill</p>
+            <h2 className="fill-mode-title" id="fill-mode-title">
+              Fill the empty beats
+            </h2>
+            <p className="fine fill-mode-lede">
+              Choose how the gaps between your clips get covered.
+            </p>
+            <div className="fill-mode-options">
+              <button
+                type="button"
+                className="fill-mode-option"
+                onClick={() => void chooseFillMode("images")}
+              >
+                <span className="fill-mode-name">Images only</span>
+                <span className="fine">
+                  Library B-roll and generated images.
+                </span>
+              </button>
+              <button
+                type="button"
+                className="fill-mode-option"
+                onClick={() => void chooseFillMode("text")}
+              >
+                <span className="fill-mode-name">Text only</span>
+                <span className="fine">
+                  Animated typography over the brand background.
+                </span>
+              </button>
+              <button
+                type="button"
+                className="fill-mode-option"
+                onClick={() => void chooseFillMode("text-images")}
+              >
+                <span className="fill-mode-name">Text + images</span>
+                <span className="fine">
+                  Typography mixed with B-roll and generated images.
+                </span>
+              </button>
+            </div>
+            <div className="form-actions">
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => setFillModeOpen(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

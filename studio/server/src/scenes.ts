@@ -1,24 +1,91 @@
 import type {
   SceneAccent,
   SceneAlign,
+  SceneIcon,
   SceneMotion,
   SceneRecipe,
   SceneSpec,
   SceneStyle,
+  SceneSupport,
+  TransitionType,
   VisualMotion,
+  VisualTransition,
 } from "../../shared/types.ts";
 
 export type {
   SceneAccent,
   SceneAlign,
+  SceneIcon,
   SceneMotion,
   SceneRecipe,
   SceneSpec,
   SceneStyle,
+  SceneSupport,
+  TransitionType,
   VisualMotion,
+  VisualTransition,
 };
 
-const RECIPES: readonly SceneRecipe[] = ["kinetic", "card"];
+/** Every animation recipe the planner and the chat editor may use. */
+export const SCENE_RECIPES: readonly SceneRecipe[] = [
+  "kinetic",
+  "card",
+  "reveal",
+  "rise",
+  "highlight",
+  "underline",
+  "typewriter",
+  "count",
+  "split",
+];
+
+/** Recipes a generated or library image caption may animate with. */
+export const IMAGE_RECIPES: readonly SceneRecipe[] = [
+  "reveal",
+  "rise",
+  "highlight",
+  "typewriter",
+];
+
+/** Optional pictograms the planner may attach to a scene. */
+export const SCENE_ICONS: readonly SceneIcon[] = [
+  "arrow-right",
+  "arrow-up",
+  "clock",
+  "chart",
+  "alert",
+  "check",
+  "bolt",
+  "money",
+  "phone",
+  "brain",
+  "rocket",
+  "link",
+  "target",
+  "eye",
+];
+
+/** Edit transitions between two visual clips. */
+export const TRANSITION_TYPES: readonly TransitionType[] = [
+  "crossfade",
+  "slide",
+  "wipe",
+  "whip",
+];
+
+export const TRANSITION_DIRECTIONS: readonly NonNullable<
+  VisualTransition["direction"]
+>[] = ["left", "right", "up", "down"];
+
+export const SUPPORT_KINDS: readonly SceneSupport["kind"][] = [
+  "generated",
+  "library",
+];
+
+export const SUPPORT_SLOTS: readonly SceneSupport["slot"][] = [
+  "inset",
+  "backdrop",
+];
 
 /** A generated scene image file name: sha256 hex or UUID, PNG or JPEG. */
 export const SCENE_IMAGE_NAME =
@@ -32,6 +99,9 @@ export type ScenePlan = Omit<SceneSpec, "image"> & { imagePrompt: string };
 
 /** How one fill beat is covered. */
 export type FillTreatment = "library" | "image" | "motion";
+
+/** The fill flow's visual mode; mirrors fill.ts `FillMode` without a cycle. */
+export type FillModeName = "images" | "text" | "text-images";
 
 /**
  * A planner beat. Copy fields are always present so a treatment can be
@@ -47,8 +117,13 @@ export interface FillPlan {
   motion: SceneMotion;
   accent: SceneAccent;
   align: SceneAlign;
-  /** Motion treatment; defaults to "kinetic". Image plans ignore it. */
+  /** Animation recipe; motion defaults to "rise", image captions to "reveal". */
   recipe?: SceneRecipe;
+  icon?: SceneIcon;
+  /** Motion-only companion visual (text-images mode). */
+  support?: SceneSupport;
+  /** Edit transition into this beat; absent on the first beat. */
+  transition?: VisualTransition;
 }
 
 export function normalizeMotion(raw: unknown): VisualMotion | null {
@@ -68,6 +143,69 @@ export function normalizeMotion(raw: unknown): VisualMotion | null {
     focusY: Number.isFinite(focusY) ? Math.min(1, Math.max(0, focusY)) : 0.5,
     amount: Number.isFinite(amount) ? Math.min(2, Math.max(1, amount)) : 1.2,
   };
+}
+
+function transitionDuration(raw: unknown): number {
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return 0.4;
+  return Math.round(Math.min(0.6, Math.max(0.25, value)) * 100) / 100;
+}
+
+/**
+ * Validate a planner transition. Invalid types return null; duration is
+ * clamped to 0.25–0.6s (default 0.4) and slide/wipe/whip get a direction
+ * (default "right"). Crossfades carry no direction.
+ */
+export function normalizeTransition(raw: unknown): VisualTransition | null {
+  if (!raw || typeof raw !== "object") return null;
+  const value = raw as Record<string, unknown>;
+  if (!TRANSITION_TYPES.includes(value.type as TransitionType)) return null;
+  const type = value.type as TransitionType;
+  const transition: VisualTransition = {
+    type,
+    duration: transitionDuration(value.duration),
+  };
+  if (type !== "crossfade") {
+    transition.direction = pick(
+      value.direction,
+      TRANSITION_DIRECTIONS,
+      "right",
+    );
+  }
+  return transition;
+}
+
+function normalizeSupport(raw: unknown): SceneSupport | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const value = raw as Record<string, unknown>;
+  if (!SUPPORT_KINDS.includes(value.kind as SceneSupport["kind"])) {
+    return undefined;
+  }
+  if (!SUPPORT_SLOTS.includes(value.slot as SceneSupport["slot"])) {
+    return undefined;
+  }
+  const support: SceneSupport = {
+    kind: value.kind as SceneSupport["kind"],
+    slot: value.slot as SceneSupport["slot"],
+  };
+  const assetId = clipped(value.assetId, 80);
+  if (assetId) support.assetId = assetId;
+  const image = clipped(value.image, 200);
+  if (image) support.image = image;
+  return support;
+}
+
+function normalizeIcon(raw: unknown): SceneIcon | undefined {
+  return SCENE_ICONS.includes(raw as SceneIcon)
+    ? (raw as SceneIcon)
+    : undefined;
+}
+
+/** Caption-safe recipe for image-led beats; unsupported recipes degrade. */
+export function imageCaptionRecipe(
+  recipe: SceneRecipe | undefined,
+): SceneRecipe {
+  return recipe && IMAGE_RECIPES.includes(recipe) ? recipe : "reveal";
 }
 
 export interface FillBeat {
@@ -121,14 +259,22 @@ export function normalizeFillPlan(raw: unknown, fallback: FillPlan): FillPlan {
       fallback.accent,
     ),
     align: pick(value.align, ["left", "center"] as const, fallback.align),
-    recipe: pick(value.recipe, RECIPES, "kinetic"),
+    recipe: pick(value.recipe, SCENE_RECIPES, fallback.recipe ?? "rise"),
+    icon: normalizeIcon(value.icon),
+    support: normalizeSupport(value.support),
+    transition: normalizeTransition(value.transition) ?? undefined,
   };
 }
 
+/**
+ * Safe no-GPU fallback: plain motion typography with the "rise" recipe in
+ * every mode. The fill stays usable when no provider or catalog is available.
+ */
 export function fallbackFillPlan(
   narration: string,
   projectName: string,
   index: number,
+  _mode: FillModeName,
 ): FillPlan {
   const scene = fallbackScenePlan(narration, projectName, index);
   return {
@@ -141,7 +287,7 @@ export function fallbackFillPlan(
     motion: scene.motion,
     accent: scene.accent,
     align: scene.align,
-    recipe: "kinetic",
+    recipe: "rise",
   };
 }
 
@@ -160,7 +306,7 @@ export function fallbackScenePlan(
     narration.trim().slice(0, 400) ||
     `${projectName} — the absurd subject of this section`;
   return {
-    style: "collage",
+    style: "motion",
     title: titleWords || projectName.slice(0, 48),
     kicker: "REDLINE",
     text: "",
@@ -168,6 +314,6 @@ export function fallbackScenePlan(
     motion: index % 2 === 0 ? "zoom-in" : "pan-left",
     accent: "signal",
     align: "left",
-    recipe: "kinetic",
+    recipe: "rise",
   };
 }

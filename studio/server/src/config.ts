@@ -11,12 +11,6 @@ const schema = z.object({
   VOICE_URL: z.string().url().default("http://127.0.0.1:8000"),
   VOICE_DATA_PREFIX: z.string().default("/data"),
   COMFY_URL: z.string().url().default("http://host.docker.internal:8188"),
-  FILL_IMAGE_BUDGET: z.coerce
-    .number()
-    .int()
-    .catch(2)
-    .default(2)
-    .transform((value) => Math.min(24, Math.max(0, value))),
 });
 
 const parsed = schema.safeParse(process.env);

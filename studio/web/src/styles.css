@@ -1635,6 +1635,16 @@ button.mix-row {
   object-fit: cover;
   background: #080a09;
 }
+/* The active clip layer; entrance transitions are driven per-frame from the
+   playhead (see VisualPreview), so no CSS transition here. */
+.preview-layer {
+  position: absolute;
+  inset: 0;
+  transition: none;
+  will-change: transform, opacity, clip-path;
+  backface-visibility: hidden;
+}
+.preview-previous { pointer-events: none; }
 .broll-tray {
   display: flex;
   flex-direction: column;
@@ -1806,3 +1816,33 @@ button.mix-row {
   padding: 4px 12px;
   font-size: 11px;
 }
+
+/* Auto-fill mode picker */
+.fill-mode-modal { width: min(440px, 100%); gap: 12px; }
+.fill-mode-title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.fill-mode-lede { margin: -4px 0 2px; }
+.fill-mode-options { display: flex; flex-direction: column; gap: 8px; }
+.fill-mode-option {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--ink);
+  text-align: left;
+  transition: border-color 160ms var(--ease), background 160ms var(--ease);
+}
+.fill-mode-option:hover {
+  border-color: var(--signal);
+  background: rgba(209, 67, 24, 0.08);
+}
+.fill-mode-name { font-size: 14px; font-weight: 600; }
+.fill-mode-option .fine { font-size: 11px; }

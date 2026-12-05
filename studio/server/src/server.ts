@@ -23,7 +23,18 @@ import {
   type VisualEditPatch,
 } from "./framing.ts";
 import { completeChat, PROVIDERS, resolveProvider, testProviderConnection } from "./providers.ts";
-import { normalizeMotion, SCENE_IMAGE_NAME, type SceneSpec } from "./scenes.ts";
+import {
+  normalizeMotion,
+  normalizeTransition,
+  SCENE_ICONS,
+  SCENE_RECIPES,
+  SCENE_IMAGE_NAME,
+  SUPPORT_KINDS,
+  SUPPORT_SLOTS,
+  TRANSITION_DIRECTIONS,
+  TRANSITION_TYPES,
+  type SceneSpec,
+} from "./scenes.ts";
 import {
   addChatMessage,
   approveTake,
@@ -949,6 +960,7 @@ function projectVisualApi(row: ProjectVisualRow) {
         : null,
     sceneSpec: isScene || isMotion ? row.scene_spec : null,
     motion: row.motion ?? null,
+    transition: normalizeTransition(row.transition),
   };
 }
 
@@ -1004,19 +1016,60 @@ async function sceneImageExists(
 }
 
 /**
+ * Validate a scene support image: generated images must exist on disk,
+ * library supports must reference an image asset.
+ */
+async function supportError(
+  projectId: string,
+  support: { kind: "generated" | "library"; image?: string; assetId?: string },
+): Promise<string | null> {
+  if (support.kind === "library") {
+    if (!support.assetId) return "The library support image is missing.";
+    const asset = await getLibraryAsset(support.assetId);
+    if (!asset || asset.kind !== "image") {
+      return "That library support file is not an image.";
+    }
+    return null;
+  }
+  if (!(await sceneImageExists(projectId, support.image))) {
+    return "The generated support image is missing.";
+  }
+  return null;
+}
+
+/** The planner patch plus the transition the planner may add. */
+type VisualEditInput = VisualEditPatch & { transition?: unknown };
+
+/**
  * Re-validate a planner patch before it reaches the client: assets must still
- * exist and be visual, and a scene may only carry a real generated image.
+ * exist and be visual, a scene may only carry a real generated image, and the
+ * scene recipe/icon/support and transition must be valid.
  */
 async function sanitizeVisualPatch(
-  patch: VisualEditPatch | null,
+  patch: VisualEditInput | null,
   target: ProjectVisualRow,
   projectId: string,
-): Promise<VisualEditPatch | null> {
+): Promise<VisualEditInput | null> {
   if (!patch) return null;
-  const next: VisualEditPatch = {};
+  const next: VisualEditInput = {};
   if (patch.motion) {
     const motion = normalizeMotion(patch.motion);
     if (motion) next.motion = motion;
+  }
+
+  if (patch.transition !== undefined) {
+    const transition = normalizeTransition(patch.transition);
+    if (!transition) return null;
+    next.transition = transition;
+  }
+
+  const parsedSpec = patch.sceneSpec
+    ? sceneSpecSchema.safeParse(patch.sceneSpec)
+    : null;
+  if (parsedSpec && !parsedSpec.success) return null;
+  const spec = parsedSpec?.success ? parsedSpec.data : null;
+  if (spec?.support) {
+    if (await supportError(projectId, spec.support)) return null;
   }
 
   if (patch.kind === "library") {
@@ -1038,35 +1091,37 @@ async function sanitizeVisualPatch(
   if (patch.kind === "scene") {
     if (
       target.kind !== "scene" ||
-      !patch.sceneSpec ||
-      !(await sceneImageExists(projectId, patch.sceneSpec.image))
+      !spec ||
+      !(await sceneImageExists(projectId, spec.image))
     ) {
       return null;
     }
     next.kind = "scene";
-    next.sceneSpec = patch.sceneSpec;
+    next.sceneSpec = spec;
     return next;
   }
 
   if (patch.kind === "motion") {
     next.kind = "motion";
     next.assetId = null;
-    if (patch.sceneSpec) {
-      next.sceneSpec = { ...patch.sceneSpec, style: "motion", image: undefined };
+    if (spec) {
+      next.sceneSpec = { ...spec, style: "motion", image: undefined };
     }
     return next;
   }
 
-  if (patch.sceneSpec) {
+  if (spec) {
     if (target.kind === "scene") {
-      if (!(await sceneImageExists(projectId, patch.sceneSpec.image))) return null;
-      next.sceneSpec = patch.sceneSpec;
+      if (!(await sceneImageExists(projectId, spec.image))) return null;
+      next.sceneSpec = spec;
     } else {
-      next.sceneSpec = { ...patch.sceneSpec, style: "motion", image: undefined };
+      next.sceneSpec = { ...spec, style: "motion", image: undefined };
     }
   }
 
-  return next.motion || next.sceneSpec ? next : null;
+  return next.motion || next.sceneSpec || next.transition !== undefined
+    ? next
+    : null;
 }
 
 function projectMusicDir(projectId: string): string {
@@ -1731,6 +1786,33 @@ const motionSchema = z.object({
   amount: z.number().finite().min(1).max(2),
 });
 
+/** Build a zod enum from the shared read-only value lists in scenes.ts. */
+function enumOf<T extends string>(values: readonly T[]) {
+  return z.enum(values as readonly [T, ...T[]]);
+}
+
+const sceneSupportSchema = z
+  .object({
+    kind: enumOf(SUPPORT_KINDS),
+    image: z.string().regex(SCENE_IMAGE_NAME).optional(),
+    assetId: z.string().uuid().optional(),
+    slot: enumOf(SUPPORT_SLOTS),
+  })
+  .superRefine((support, ctx) => {
+    if (support.kind === "generated" && !support.image) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "A generated support needs an image.",
+      });
+    }
+    if (support.kind === "library" && !support.assetId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "A library support needs an asset.",
+      });
+    }
+  });
+
 const sceneSpecSchema = z.object({
   style: z.enum(["collage", "motion"]),
   title: z.string().trim().min(1).max(80),
@@ -1741,8 +1823,16 @@ const sceneSpecSchema = z.object({
   motion: z.enum(["zoom-in", "zoom-out", "pan-left", "pan-right", "still"]),
   accent: z.enum(["signal", "approve", "ink"]),
   align: z.enum(["left", "center"]),
-  recipe: z.enum(["kinetic", "card"]).optional(),
+  recipe: enumOf(SCENE_RECIPES).optional(),
+  icon: enumOf(SCENE_ICONS).optional(),
+  support: sceneSupportSchema.optional(),
   rationale: z.string().max(400).optional(),
+});
+
+export const transitionSchema = z.object({
+  type: enumOf(TRANSITION_TYPES),
+  direction: enumOf(TRANSITION_DIRECTIONS).optional(),
+  duration: z.number().finite().min(0.25).max(0.6),
 });
 
 const visualClipSchema = z.object({
@@ -1754,6 +1844,7 @@ const visualClipSchema = z.object({
   sourceStart: z.number().finite().min(0).default(0),
   sceneSpec: sceneSpecSchema.nullable().optional(),
   motion: motionSchema.nullable().optional(),
+  transition: transitionSchema.nullable().optional(),
 });
 
 const visualsBodySchema = z
@@ -1799,8 +1890,16 @@ app.put("/api/projects/:id/visuals", async (request, reply) => {
       if (!info) {
         return reply.code(400).send({ error: "The generated scene image is missing." });
       }
+      if (clip.sceneSpec.support) {
+        const issue = await supportError(id, clip.sceneSpec.support);
+        if (issue) return reply.code(400).send({ error: issue });
+      }
     } else if (clip.kind === "motion") {
       // Motion scenes are image-free; asset_id is ignored for this kind.
+      if (clip.sceneSpec?.support) {
+        const issue = await supportError(id, clip.sceneSpec.support);
+        if (issue) return reply.code(400).send({ error: issue });
+      }
     } else {
       if (!clip.assetId) {
         return reply.code(400).send({ error: "A library clip is missing its file." });
@@ -1848,6 +1947,7 @@ app.put("/api/projects/:id/visuals", async (request, reply) => {
               ? { ...clip.sceneSpec, style: "motion" as const, image: undefined }
               : clip.sceneSpec ?? null,
         motion: normalizeMotion(clip.motion ?? null),
+        transition: normalizeTransition(clip.transition ?? null),
         start: clip.start,
         duration: clip.duration,
         sourceStart: clip.kind === "library" ? clip.sourceStart : 0,
@@ -1899,6 +1999,7 @@ const fillBodySchema = z
   .object({
     beats: z.array(fillBeatSchema).min(1).max(24),
     instruction: z.string().trim().max(500).optional(),
+    mode: z.enum(["images", "text", "text-images"]),
   })
   .strict();
 
@@ -1938,7 +2039,7 @@ app.post("/api/projects/:id/fill", async (request, reply) => {
     return reply.code(409).send({ error: "A visual fill is already running." });
   }
 
-  const job = startFill(id, beats, body.data.instruction ?? null);
+  const job = startFill(id, beats, body.data.instruction ?? null, body.data.mode);
   return reply.code(202).send({ ok: true, job });
 });
 

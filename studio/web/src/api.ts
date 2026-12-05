@@ -1,4 +1,8 @@
-import type { SceneSpec, VisualMotion } from "../../shared/types.ts";
+import type {
+  SceneSpec,
+  VisualMotion,
+  VisualTransition,
+} from "../../shared/types.ts";
 
 export class ApiError extends Error {
   status: number;
@@ -119,10 +123,15 @@ export interface ProjectMusic {
 export type {
   SceneAccent,
   SceneAlign,
+  SceneIcon,
   SceneMotion,
+  SceneRecipe,
   SceneSpec,
   SceneStyle,
+  SceneSupport,
+  TransitionType,
   VisualMotion,
+  VisualTransition,
 } from "../../shared/types.ts";
 
 export type ProjectVisualKind = "library" | "scene" | "motion";
@@ -142,6 +151,8 @@ export interface ProjectVisual {
   thumbUrl: string | null;
   sceneSpec?: SceneSpec | null;
   motion: VisualMotion | null;
+  /** How this clip enters (null on the first clip). */
+  transition: VisualTransition | null;
 }
 
 /**
@@ -314,6 +325,7 @@ export interface VisualClipInput {
   sourceStart: number;
   sceneSpec?: SceneSpec | null;
   motion?: VisualMotion | null;
+  transition?: VisualTransition | null;
 }
 
 export const saveProjectVisuals = (id: string, clips: VisualClipInput[]) =>
@@ -328,6 +340,9 @@ export interface FillBeat {
 }
 
 export type FillTreatment = "library" | "image" | "motion";
+
+/** How a fill covers the empty beats: images, motion type, or both. */
+export type FillMode = "images" | "text" | "text-images";
 
 export interface FillAsset {
   id: string;
@@ -345,6 +360,10 @@ export interface FillScene {
   treatment?: FillTreatment;
   spec: SceneSpec;
   asset?: FillAsset;
+  /** A library image placed as a motion beat's inset or backdrop. */
+  support?: FillAsset;
+  /** The transition into this beat; absent on the first scene. */
+  transition?: VisualTransition;
 }
 
 /** The `asset` payload inside a chat visual-edit tool call. */
@@ -356,6 +375,7 @@ export interface VisualPatch {
   assetId?: string | null;
   asset?: VisualEditAsset;
   sceneSpec?: SceneSpec;
+  transition?: VisualTransition;
 }
 
 export interface FillJob {
@@ -367,10 +387,10 @@ export interface FillJob {
   scenes: FillScene[];
 }
 
-export const startFill = (id: string, beats: FillBeat[]) =>
+export const startFill = (id: string, beats: FillBeat[], mode: FillMode) =>
   request<{ ok: boolean; job: FillJob }>(`/api/projects/${id}/fill`, {
     method: "POST",
-    body: JSON.stringify({ beats }),
+    body: JSON.stringify({ beats, mode }),
   });
 
 export const getFillStatus = (id: string) =>

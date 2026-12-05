@@ -31,7 +31,6 @@ services:
       VOICE_URL: http://voice:8000
       VOICE_DATA_PREFIX: /data
       COMFY_URL: http://host.docker.internal:8188
-      FILL_IMAGE_BUDGET: ${FILL_IMAGE_BUDGET:-2}
       HYPERFRAMES_GPU: ${HYPERFRAMES_GPU:-0}
     extra_hosts:
       - "host.docker.internal:host-gateway"

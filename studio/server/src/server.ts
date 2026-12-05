@@ -1741,7 +1741,7 @@ const sceneSpecSchema = z.object({
   motion: z.enum(["zoom-in", "zoom-out", "pan-left", "pan-right", "still"]),
   accent: z.enum(["signal", "approve", "ink"]),
   align: z.enum(["left", "center"]),
-  recipe: z.enum(["kinetic", "card"]).optional(),
+  recipe: z.enum(["kinetic", "card", "titleCard"]).optional(),
   rationale: z.string().max(400).optional(),
 });
 

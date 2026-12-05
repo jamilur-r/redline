@@ -298,7 +298,7 @@ function sceneSpecOf(row: ProjectVisualRow): SceneSpec {
     align: raw.align === "center" ? "center" : "left",
     image: typeof raw.image === "string" ? raw.image : undefined,
     ...(row.kind === "motion" &&
-    (raw.recipe === "kinetic" || raw.recipe === "card")
+    ["kinetic", "card", "titleCard"].includes(String(raw.recipe))
       ? { recipe: raw.recipe as SceneRecipe }
       : {}),
   };

@@ -58,9 +58,16 @@ function clipped(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
-/** The user explicitly wants the quiet copy block instead of kinetic type. */
+/** The user explicitly wants the quiet copy block instead of animated type. */
 function wantsCard(message: string): boolean {
   return /\b(?:plain|simple|quiet|minimal|card)\b|\bno (?:animation|animated|kinetic|motion|movement)\b/i.test(
+    message,
+  );
+}
+
+/** The user explicitly asks for the bold full-screen title-card style. */
+function wantsTitleCard(message: string): boolean {
+  return /\b(?:title ?card|bold title|full[- ]screen title|solid card|modern title)\b|\bbold\b/i.test(
     message,
   );
 }
@@ -230,9 +237,14 @@ async function patchFor(
   if (action === "treatment") {
     if (data.treatment === "motion") {
       const spec = withoutImage(applyCopy(baseSpec(clip), data.copy ?? data.sceneSpec));
-      // Treatment -> motion is kinetic by default; only an explicit plain-card
-      // request switches it to the quiet copy block.
-      spec.recipe = wantsCard(message) ? "card" : "kinetic";
+      // Treatment -> motion is Glass & Glow by default; an explicit bold
+      // title-card request switches to Modern Titles, a plain-card one to the
+      // quiet copy block.
+      spec.recipe = wantsTitleCard(message)
+        ? "titleCard"
+        : wantsCard(message)
+          ? "card"
+          : "kinetic";
       return {
         patch: { kind: "motion", sceneSpec: spec },
         note: note || "Switched to a motion scene.",

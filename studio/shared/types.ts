@@ -10,10 +10,13 @@ export type SceneMotion = "zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "s
 export type SceneAccent = "signal" | "approve" | "ink";
 export type SceneAlign = "left" | "center";
 /**
- * Motion-clip treatment. "kinetic" animates the phrase word by word (default);
- * "card" is the quiet copy block. Image scenes ignore it.
+ * Motion-clip treatment. "kinetic" is the Glass & Glow style: text enters
+ * per line with blur→sharp fade and a small upward drift over slowly drifting
+ * frosted blobs (default). "titleCard" is the Modern Titles style: a
+ * full-screen solid card with one heavy bold title. "card" is the quiet copy
+ * block. Image scenes ignore it.
  */
-export type SceneRecipe = "kinetic" | "card";
+export type SceneRecipe = "kinetic" | "card" | "titleCard";
 
 export interface SceneSpec {
   style: SceneStyle;

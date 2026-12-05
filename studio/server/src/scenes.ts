@@ -18,7 +18,7 @@ export type {
   VisualMotion,
 };
 
-const RECIPES: readonly SceneRecipe[] = ["kinetic", "card"];
+const RECIPES: readonly SceneRecipe[] = ["kinetic", "card", "titleCard"];
 
 /** A generated scene image file name: sha256 hex or UUID, PNG or JPEG. */
 export const SCENE_IMAGE_NAME =
